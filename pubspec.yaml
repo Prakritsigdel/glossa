@@ -27,6 +27,7 @@ flutter:
     - assets/branding/
     - assets/animations/
     - assets/characters/
+    - assets/enemies/
     - assets/icons/
 
   fonts:
