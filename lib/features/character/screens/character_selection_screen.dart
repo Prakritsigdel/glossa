@@ -191,6 +191,7 @@ class _CharacterSelectionScreenState
                       color: GlossaColors.blueNavy,
                       width: 1.5,
                     ),
+                    boxShadow: const [GlossaColors.hardCardShadow],
                   ),
                   child: Row(
                     children: [
@@ -232,7 +233,9 @@ class _CharacterSelectionScreenState
                 const SizedBox(height: Spacing.xxxl),
                 GlossaButton(
                   label: widget.isEditing ? 'Save changes' : 'Confirm',
-                  loadingLabel: widget.isEditing ? 'Saving hero...' : 'Confirming hero...',
+                  loadingLabel: widget.isEditing
+                      ? 'Saving hero...'
+                      : 'Confirming hero...',
                   onPressed: _handleSave,
                 ),
                 const SizedBox(height: Spacing.xxl),
