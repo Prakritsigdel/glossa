@@ -196,6 +196,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
         color: GlossaColors.creamPale,
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
         border: Border.all(color: GlossaColors.blueNavy, width: 2),
+        boxShadow: const [GlossaColors.hardCardShadow],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -294,6 +295,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
             color: rank == 1 ? GlossaColors.yellowPrimary : GlossaColors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             border: Border.all(color: GlossaColors.blueNavy, width: 2),
+            // boxShadow: const [GlossaColors.hardCardShadow],
           ),
           child: Center(
             child: Text(
@@ -322,20 +324,12 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
           color: GlossaColors.blueNavy,
           width: isMe ? 2.5 : 1.5,
         ),
-        boxShadow: isMe
-            ? [
-                const BoxShadow(
-                  color: GlossaColors.blueNavy,
-                  offset: Offset(0, 2),
-                  blurRadius: 0,
-                ),
-              ]
-            : null,
+        boxShadow: const [GlossaColors.hardCardShadow],
       ),
       child: Row(
         children: [
           SizedBox(
-            width: 28,
+            width: 36,
             child: Text(
               '#${entry.rank}',
               style: GlossaTypography.labelMedium.copyWith(
