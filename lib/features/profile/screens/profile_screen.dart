@@ -25,10 +25,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final gs = ref.watch(gameStateProvider);
     final user = gs.user;
 
-    final xpProgress = user.xpToNextLevel > 0
-        ? (user.xpInLevel / user.xpToNextLevel).clamp(0.0, 1.0)
-        : 0.0;
-
     return Scaffold(
       backgroundColor: GlossaColors.creamBackground,
       body: SafeArea(
@@ -58,13 +54,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           color: GlossaColors.blueNavy,
                           width: 2.5,
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: GlossaColors.blueNavy,
-                            offset: Offset(0, 4),
-                            blurRadius: 0,
-                          ),
-                        ],
+                        boxShadow: const [GlossaColors.hardCardShadow],
                       ),
                       child: Column(
                         children: [
@@ -75,6 +65,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 level: user.level,
                                 size: 68,
                                 animateIdle: true,
+                                showShadow: true,
                               ),
                               const SizedBox(width: Spacing.md),
                               Expanded(
@@ -107,7 +98,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                         ),
                                       ),
                                       child: Text(
-                                        'नेपाल भाषा (Newari)',
+                                        'Newari',
                                         style: GlossaTypography.labelSmall
                                             .copyWith(
                                               color: GlossaColors.blueNavy,
@@ -130,16 +121,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ],
                           ),
                           const SizedBox(height: Spacing.md),
-                          GlossaProgressBar(
-                            progress: xpProgress,
-                            fillColor: GlossaColors.redAction,
-                            height: 10,
+                          XpProgressBar(
+                            currentXP: user.xpInLevel,
+                            maxXP: user.xpToNextLevel,
                           ),
                           const SizedBox(height: 4),
                           Align(
                             alignment: Alignment.centerRight,
                             child: Text(
-                              '${user.xpInLevel} / ${user.xpToNextLevel} XP to Level ${user.level + 1} · ${user.xp} total XP',
+                              'To Level ${user.level + 1} · ${user.xp} total XP',
                               style: GlossaTypography.bodySmall.copyWith(
                                 fontSize: 11,
                               ),
@@ -158,25 +148,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           '${user.wordsFound}',
                           Lottie.asset(
                             'assets/animations/Words_Found.json',
-                            width: 42,
-                            height: 42,
+                            width: 54,
+                            height: 54,
                             repeat: true,
                             errorBuilder: (context, error, stackTrace) =>
                                 const Icon(
                                   Icons.menu_book_rounded,
-                                  size: 36,
+                                  size: 44,
                                   color: GlossaColors.blueNavy,
                                 ),
                           ),
                         ),
                         const SizedBox(width: Spacing.sm),
                         _buildStatBox(
-                          'Day Streak',
+                          'Streak',
                           '${user.streak}d',
                           Lottie.asset(
                             'assets/animations/Fire.json',
-                            width: 42,
-                            height: 42,
+                            width: 54,
+                            height: 54,
                             repeat: true,
                           ),
                         ),
@@ -186,8 +176,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           '${user.lessonsCompleted}',
                           Lottie.asset(
                             'assets/animations/Lessons.json',
-                            width: 42,
-                            height: 42,
+                            width: 54,
+                            height: 54,
                             repeat: true,
                           ),
                         ),
@@ -206,18 +196,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           color: GlossaColors.blueNavy,
                           width: 2.5,
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: GlossaColors.blueNavy,
-                            offset: Offset(0, 4),
-                            blurRadius: 0,
-                          ),
-                        ],
+                        boxShadow: const [GlossaColors.hardCardShadow],
                       ),
                       child: Column(
                         children: [
                           Text(
-                            'Your Hero',
+                            '${user.name} - ${user.heroClassName}',
                             style: GlossaTypography.headlineMedium,
                           ),
                           const SizedBox(height: Spacing.md),
@@ -230,6 +214,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 level: user.level,
                                 size: 118,
                                 animateIdle: true,
+                                showShadow: true,
                               ),
                               const SizedBox(width: Spacing.md),
                               Expanded(
@@ -292,6 +277,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       borderRadius: BorderRadius.circular(Spacing.cardRadius),
                       child: Container(
                         decoration: BoxDecoration(
+                          color: GlossaColors.white,
                           borderRadius: BorderRadius.circular(
                             Spacing.cardRadius,
                           ),
@@ -299,24 +285,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             color: GlossaColors.blueNavy,
                             width: 2,
                           ),
+                          boxShadow: const [GlossaColors.hardCardShadow],
                         ),
                         child: Column(
                           children: [
                             ListTile(
                               leading: const Icon(
-                                Icons.language_rounded,
+                                Icons.inventory_2_outlined,
                                 color: GlossaColors.blueNavy,
                               ),
                               title: Text(
-                                'Course: English \u2192 Newari',
+                                'Check your inventory',
                                 style: GlossaTypography.labelMedium,
                               ),
-                              trailing: const Icon(
-                                Icons.lock_rounded,
-                                color: GlossaColors.textSubtle,
-                                size: 20,
-                              ),
-                              onTap: null,
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () => context.push(AppRoutes.inventory),
                             ),
                             const Divider(height: 1, thickness: 1),
                             ListTile(
@@ -395,11 +378,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         decoration: BoxDecoration(
           color: GlossaColors.white,
           borderRadius: BorderRadius.circular(Spacing.cardRadius),
-          border: Border.all(color: GlossaColors.blueNavy, width: 2),
+          border: Border.all(color: GlossaColors.blueNavy, width: 3),
+          boxShadow: const [GlossaColors.hardCardShadow],
         ),
         child: Column(
           children: [
-            SizedBox(height: 42, child: Center(child: icon)),
+            SizedBox(height: 54, child: Center(child: icon)),
             const SizedBox(height: 4),
             Text(
               value,
@@ -410,7 +394,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             Text(
               label,
-              style: GlossaTypography.bodySmall.copyWith(fontSize: 10),
+              style: GlossaTypography.labelMedium.copyWith(
+                color: GlossaColors.blueDeep,
+                fontSize: 11,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
