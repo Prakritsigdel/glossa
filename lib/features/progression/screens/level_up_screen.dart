@@ -55,16 +55,12 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen>
         .toList();
     final isCheckpoint =
         activeLessons.isNotEmpty && activeLessons.first.isCheckpoint;
-    final xpProgress = user.xpToNextLevel > 0
-        ? (user.xpInLevel / user.xpToNextLevel).clamp(0.0, 1.0)
-        : 0.0;
-
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) {
           ref.read(gameStateProvider.notifier).resetLesson();
-          context.go(AppRoutes.town);
+          context.go(AppRoutes.townLoading);
         }
       },
       child: Scaffold(
@@ -106,13 +102,7 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen>
                                   color: GlossaColors.blueNavy,
                                   width: 3,
                                 ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x33000000),
-                                    offset: Offset(0, 4),
-                                    blurRadius: 8,
-                                  ),
-                                ],
+                                boxShadow: const [GlossaColors.hardCardShadow],
                               ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -186,17 +176,14 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen>
                         ),
                         child: Column(
                           children: [
-                            GlossaProgressBar(
-                              progress: xpProgress,
-                              fillColor: GlossaColors.yellowPrimary,
-                              trackColor: GlossaColors.white.withValues(
-                                alpha: 0.2,
-                              ),
-                              height: 14,
+                            XpProgressBar(
+                              currentXP: user.xpInLevel,
+                              maxXP: user.xpToNextLevel,
+                              labelColor: GlossaColors.white,
                             ),
                             const SizedBox(height: Spacing.sm),
                             Text(
-                              '${user.xpInLevel} / ${user.xpToNextLevel} XP to level ${user.level + 1} · ${user.xp} total',
+                              'To level ${user.level + 1} · ${user.xp} total XP',
                               style: GlossaTypography.bodySmall.copyWith(
                                 color: GlossaColors.white.withValues(
                                   alpha: 0.8,
@@ -356,7 +343,9 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen>
                                     router.go(AppRoutes.battleLoading);
                                   } else {
                                     notifier.resetLesson();
-                                    if (mounted) router.go(AppRoutes.town);
+                                    if (mounted) {
+                                      router.go(AppRoutes.townLoading);
+                                    }
                                   }
                                 },
                         ),
