@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,8 +8,8 @@ import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
 import 'package:glossa_app/core/motion/glossa_motion.dart';
-import 'package:glossa_app/core/widgets/greek_key_border.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
+import 'package:glossa_app/core/widgets/progress_bar.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
 /// Minimum splash-screen display duration (3 seconds).
@@ -84,7 +85,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: GlossaColors.blueDeep,
+      backgroundColor: GlossaColors.loadingBackground,
       body: GestureDetector(
         onTap: _skip,
         behavior: HitTestBehavior.opaque,
@@ -101,8 +102,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     const HeroAvatar(
                       heroIndex: 0,
                       level: 1,
-                      size: 80,
+                      size: 128,
                       showBorder: false,
+                      backgroundColor: Colors.transparent,
                       animateIdle: true,
                     ),
                     const SizedBox(height: Spacing.sm),
@@ -117,7 +119,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     ),
                     const Spacer(flex: 2),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Spacing.pagePadding),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Spacing.pagePadding,
+                      ),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
@@ -126,14 +130,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: Spacing.sm),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Spacing.pagePadding),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Preparing your language adventure.',
-                          style: GlossaTypography.bodyMediumOnDark,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Spacing.pagePadding,
+                      ),
+                      child: AnimatedBuilder(
+                        animation: _controller,
+                        builder: (context, _) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SegmentedProgressBar(progress: _controller.value),
+                            const SizedBox(height: Spacing.md),
+                            const SizedBox(height: Spacing.sm),
+                            Text(
+                              'Preparing your language adventure.',
+                              style: GlossaTypography.bodyMediumOnDark,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -141,7 +154,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   ],
                 ),
               ),
-              const GreekKeyBorder(),
             ],
           ),
         ),
