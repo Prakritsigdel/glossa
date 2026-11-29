@@ -15,8 +15,8 @@ abstract final class GlossaMotion {
   /// Standard screen transitions (slide, fade).
   static const Duration pageTransition = Duration(milliseconds: 300);
 
-  /// Loading screen preparation / battle setup duration.
-  static const Duration loadingDuration = Duration(milliseconds: 1500);
+  /// Minimum loading screen preparation / battle setup duration.
+  static const Duration loadingDuration = Duration(seconds: 3);
 
   /// XP bar fill and counting animation.
   static const Duration xpFill = Duration(milliseconds: 700);

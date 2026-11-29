@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../app/theme/glossa_colors.dart';
 import '../../core/constants/spacing.dart';
 import '../motion/glossa_motion.dart';
@@ -34,7 +35,9 @@ class GlossaCard extends StatelessWidget {
         ? GlossaColors.yellowPrimary
         : (backgroundColor ?? GlossaColors.white);
 
-    final effectiveBorderColor = isSelected ? GlossaColors.blueNavy : borderColor;
+    final effectiveBorderColor = isSelected
+        ? GlossaColors.blueNavy
+        : borderColor;
     final effectiveBorderWidth = isSelected ? (borderWidth + 0.5) : borderWidth;
 
     return GestureDetector(
@@ -51,13 +54,7 @@ class GlossaCard extends StatelessWidget {
             color: effectiveBorderColor,
             width: effectiveBorderWidth,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected ? GlossaColors.blueNavy : GlossaColors.cardShadow,
-              offset: isSelected ? const Offset(0, 3) : const Offset(0, 2),
-              blurRadius: isSelected ? 0 : 4,
-            ),
-          ],
+          boxShadow: const [GlossaColors.hardCardShadow],
         ),
         child: child,
       ),
