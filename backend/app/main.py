@@ -45,7 +45,7 @@ from app.schemas import (
     ExerciseAnswerIn, ExerciseOptionOut, ExerciseOut, ExerciseResultOut, LessonAttemptIn,
     LessonAttemptOut, LanguageOut, LeaderboardEntryOut, LessonOut,
     ProfileUpdate, Registration, UnitOut, UserOut,
-    LessonRunStateOut,
+    LessonRunStateOut, WordInventoryOut,
 )
 from app.progression import (
     compute_hero_stats,
@@ -372,6 +372,53 @@ def login(payload: Credentials, db: Session = Depends(db_session)):
 @app.get("/api/v1/me", response_model=UserOut)
 def get_me(user: User = Depends(current_user), db: Session = Depends(db_session)):
     return user_output(user, db)
+
+
+@app.get("/api/v1/me/inventory", response_model=WordInventoryOut)
+def get_word_inventory(
+    db: Session = Depends(db_session),
+    user: User = Depends(current_user),
+):
+    curriculum = load_curriculum()
+    completed_ids = set(_completed_lesson_ids(db, user.id))
+    completed_lessons = [
+        lesson
+        for lesson in curriculum["lessons"]
+        if lesson["id"] in completed_ids
+    ]
+    learned_word_ids = {
+        word_id
+        for lesson in completed_lessons
+        for word_id in lesson.get("new_word_ids", [])
+    }
+    unit_titles = {unit["id"]: unit["title"] for unit in curriculum["units"]}
+    lesson_by_number = {
+        int(lesson["number"]): lesson for lesson in curriculum["lessons"]
+    }
+    words = []
+    for word in curriculum["words"]:
+        if word["id"] not in learned_word_ids:
+            continue
+        intro_lesson = lesson_by_number.get(int(word.get("intro_lesson", 0)))
+        category = unit_titles.get(
+            intro_lesson["unit_id"] if intro_lesson else "", "Other"
+        )
+        words.append(
+            {
+                "id": word["id"],
+                "newari": word["newari"],
+                "romanization": word["roman"],
+                "english": word["english"],
+                "category": category,
+            }
+        )
+    categories = [unit["title"] for unit in curriculum["units"]]
+    return {
+        "total_word_count": len(curriculum["words"]),
+        "learned_word_count": len(words),
+        "categories": categories,
+        "words": words,
+    }
 
 
 @app.patch("/api/v1/me", response_model=UserOut)

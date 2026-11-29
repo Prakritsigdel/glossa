@@ -37,6 +37,21 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class InventoryWordOut(BaseModel):
+    id: str
+    newari: str
+    romanization: str
+    english: str
+    category: str
+
+
+class WordInventoryOut(BaseModel):
+    total_word_count: int
+    learned_word_count: int
+    categories: list[str]
+    words: list[InventoryWordOut]
+
+
 class AuthOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
