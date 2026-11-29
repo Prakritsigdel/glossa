@@ -85,6 +85,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     color: GlossaColors.creamPale,
                     borderRadius: BorderRadius.circular(Spacing.cardRadius),
                     border: Border.all(color: GlossaColors.blueNavy, width: 2),
+                    boxShadow: const [GlossaColors.hardCardShadow],
                   ),
                   child: Row(
                     children: [
@@ -94,7 +95,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         decoration: BoxDecoration(
                           color: GlossaColors.yellowPrimary,
                           shape: BoxShape.circle,
-                          border: Border.all(color: GlossaColors.blueNavy, width: 2),
+                          border: Border.all(
+                            color: GlossaColors.blueNavy,
+                            width: 2,
+                          ),
                         ),
                         child: const Icon(
                           Icons.vpn_key_rounded,

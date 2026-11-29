@@ -53,7 +53,7 @@ class AuthBrandHeader extends StatelessWidget {
           style: GlossaTypography.bodySmall.copyWith(
             color: GlossaColors.white,
             height: 1.25,
-            fontSize: 13.5
+            fontSize: 13.5,
           ),
         ),
         const SizedBox(height: 14),
@@ -67,7 +67,7 @@ class AuthBrandHeader extends StatelessWidget {
             boxShadow: const [
               BoxShadow(
                 color: GlossaColors.blueNavy,
-                offset: Offset(2, 3),
+                offset: Offset(6, 7),
                 blurRadius: 0,
               ),
             ],
@@ -95,7 +95,18 @@ class AuthBrandHeader extends StatelessWidget {
                   children: [
                     // Short values (6) render as dots; taller ones as bars.
                     for (final h in const <double>[
-                      6, 22, 30, 24, 6, 26, 32, 22, 6, 28, 6, 20,
+                      6,
+                      22,
+                      30,
+                      24,
+                      6,
+                      26,
+                      32,
+                      22,
+                      6,
+                      28,
+                      6,
+                      20,
                     ])
                       Container(
                         width: 6,

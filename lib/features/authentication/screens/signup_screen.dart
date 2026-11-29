@@ -116,6 +116,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                         color: GlossaColors.blueNavy,
                         width: 2,
                       ),
+                      boxShadow: const [GlossaColors.hardCardShadow],
                     ),
                     child: Row(
                       children: [
@@ -274,9 +275,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             } catch (error) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(error.toString()),
-                                  ),
+                                  SnackBar(content: Text(error.toString())),
                                 );
                               }
                             }
