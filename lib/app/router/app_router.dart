@@ -16,6 +16,7 @@ import '../../features/lessons/screens/lesson_runner_screen.dart';
 import '../../features/progression/screens/level_up_screen.dart';
 import '../../features/leaderboard/screens/leaderboard_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
+import '../../features/profile/screens/inventory_screen.dart';
 import '../shell/main_shell_screen.dart';
 
 /// Route path constants.
@@ -33,6 +34,7 @@ abstract final class AppRoutes {
   static const String levelUp = '/level-up';
   static const String leaderboard = '/leaderboard';
   static const String profile = '/profile';
+  static const String inventory = '/inventory';
 }
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -95,7 +97,6 @@ final GoRouter appRouter = GoRouter(
       },
     ),
 
-
     // ─── Town Loading Transition ──────────────────────
     GoRoute(
       path: AppRoutes.townLoading,
@@ -140,6 +141,11 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // ─── Lesson & Battle Flow (Pushed over root navigator) ──
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.inventory,
+      builder: (context, state) => const InventoryScreen(),
+    ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.battleLoading,
