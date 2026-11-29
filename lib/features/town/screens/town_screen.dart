@@ -9,7 +9,6 @@ import 'package:glossa_app/core/constants/spacing.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/glossa_card.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
-import 'package:glossa_app/core/widgets/progress_bar.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -74,6 +73,7 @@ class _TownScreenState extends ConsumerState<TownScreen> {
                           level: user.level,
                           size: 50,
                           animateIdle: true,
+                          showShadow: true,
                         ),
                         const SizedBox(width: Spacing.md),
                         Expanded(
@@ -82,7 +82,9 @@ class _TownScreenState extends ConsumerState<TownScreen> {
                             children: [
                               Text(
                                 'Lv ${user.level} ${user.heroClassName}',
-                                style: GlossaTypography.bodySmall,
+                                style: GlossaTypography.labelMedium.copyWith(
+                                  color: GlossaColors.blueDeep,
+                                ),
                               ),
                               Text(
                                 'Ready, ${user.name}?',
@@ -91,65 +93,28 @@ class _TownScreenState extends ConsumerState<TownScreen> {
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: Spacing.md),
-                    GlossaProgressBar(
-                      progress: user.xpInLevel / user.xpToNextLevel,
-                      fillColor: GlossaColors.redAction,
-                    ),
-                    const SizedBox(height: Spacing.xs),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: Spacing.sm,
-                      runSpacing: Spacing.xs,
-                      children: [
-                        Text(
-                          '${user.xpInLevel} / ${user.xpToNextLevel} XP · ${user.xp} total',
-                          style: GlossaTypography.bodySmall,
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: GlossaColors.streakGreen,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                        const SizedBox(width: Spacing.sm),
+                        SizedBox(
+                          width: 58,
+                          height: 62,
+                          child: Stack(
+                            alignment: Alignment.center,
                             children: [
                               Lottie.asset(
-                                'assets/animations/Fire.json',
-                                width: 28,
-                                height: 28,
+                                user.streak == 0
+                                    ? 'assets/animations/Freezing.json'
+                                    : 'assets/animations/Fire.json',
+                                width: 58,
+                                height: 62,
                                 repeat: true,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${user.streak}',
-                                style: GlossaTypography.labelMedium.copyWith(
-                                  color: const Color(0xFFF95F2D),
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'day streak',
-                                style: GlossaTypography.labelSmall.copyWith(
-                                  color: GlossaColors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                                fit: BoxFit.contain,
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: Spacing.md),
                     const SizedBox(height: Spacing.xl),
                     lessonsAsync.when(
                       data: _buildLessonSections,
@@ -178,6 +143,8 @@ class _TownScreenState extends ConsumerState<TownScreen> {
         decoration: BoxDecoration(
           color: GlossaColors.creamPale,
           borderRadius: BorderRadius.circular(Spacing.cardRadius),
+          border: Border.all(color: GlossaColors.blueNavy, width: 2),
+          boxShadow: const [GlossaColors.hardCardShadow],
         ),
         child: Column(
           children: [
@@ -273,21 +240,7 @@ class _LessonPathItem extends StatelessWidget {
             width: 50,
             child: Column(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: _nodeColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: lesson.status == LessonStatus.available
-                          ? GlossaColors.redAction
-                          : GlossaColors.blueNavy,
-                      width: 2,
-                    ),
-                  ),
-                  child: Center(child: _nodeContent),
-                ),
+                _statusNode,
                 if (!isLast)
                   Expanded(
                     child: Container(
@@ -352,42 +305,82 @@ class _LessonPathItem extends StatelessWidget {
     );
   }
 
-  Color get _nodeColor {
+  Widget get _statusNode {
     switch (lesson.status) {
       case LessonStatus.completed:
-        return GlossaColors.successGreen;
+        return Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: GlossaColors.yellowPrimary,
+            shape: BoxShape.circle,
+            border: Border.all(color: GlossaColors.blueNavy, width: 3),
+          ),
+          child: const Icon(
+            Icons.check_rounded,
+            color: GlossaColors.blueNavy,
+            size: 30,
+          ),
+        );
       case LessonStatus.available:
-        return GlossaColors.white;
-      case LessonStatus.locked:
-        return GlossaColors.creamPale;
-      case LessonStatus.unavailable:
-        return GlossaColors.creamPale;
-    }
-  }
-
-  Widget get _nodeContent {
-    switch (lesson.status) {
-      case LessonStatus.completed:
-        return const Icon(Icons.check, color: GlossaColors.white, size: 20);
-      case LessonStatus.available:
-        return Text(
-          'GO',
-          style: GlossaTypography.labelSmall.copyWith(
-            color: GlossaColors.redAction,
-            fontWeight: FontWeight.w900,
-            fontSize: 10,
+        return Container(
+          width: 46,
+          height: 46,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: GlossaColors.yellowPrimary,
+            shape: BoxShape.circle,
+            border: Border.all(color: GlossaColors.blueNavy, width: 3),
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: GlossaColors.redAction,
+              shape: BoxShape.circle,
+              border: Border.all(color: GlossaColors.blueNavy, width: 1.5),
+            ),
+            child: Center(
+              child: Text(
+                'GO',
+                style: GlossaTypography.labelSmall.copyWith(
+                  color: GlossaColors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 10,
+                ),
+              ),
+            ),
           ),
         );
       case LessonStatus.locked:
-        return Text(
-          'Lv ${lesson.requiredLevel}',
-          style: GlossaTypography.labelSmall.copyWith(fontSize: 9),
+        return Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: GlossaColors.creamPale,
+            shape: BoxShape.circle,
+            border: Border.all(color: GlossaColors.disabledGray, width: 2.5),
+          ),
+          child: Center(
+            child: Icon(
+              Icons.lock_outline_rounded,
+              color: GlossaColors.textSubtle,
+              size: 19,
+            ),
+          ),
         );
       case LessonStatus.unavailable:
-        return const Icon(
-          Icons.lock_outline,
-          color: GlossaColors.textSubtle,
-          size: 18,
+        return Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: GlossaColors.creamPale,
+            shape: BoxShape.circle,
+            border: Border.all(color: GlossaColors.disabledGray, width: 2.5),
+          ),
+          child: const Icon(
+            Icons.lock_outline_rounded,
+            color: GlossaColors.textSubtle,
+            size: 19,
+          ),
         );
     }
   }
@@ -396,15 +389,17 @@ class _LessonPathItem extends StatelessWidget {
     switch (lesson.status) {
       case LessonStatus.completed:
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: GlossaColors.blueNavy, width: 1.5),
+            color: GlossaColors.yellowPrimary,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
           ),
           child: Text(
             'Cleared',
             style: GlossaTypography.labelSmall.copyWith(
               color: GlossaColors.textDark,
+              fontWeight: FontWeight.w900,
             ),
           ),
         );
@@ -412,10 +407,11 @@ class _LessonPathItem extends StatelessWidget {
         return GestureDetector(
           onTap: onStart == null ? null : () => onStart!(lesson),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
               color: GlossaColors.redAction,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
             ),
             child: Text(
               'Go!',
@@ -430,8 +426,9 @@ class _LessonPathItem extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: GlossaColors.disabledGray, width: 1.5),
+            color: const Color(0xFFE1E5E5),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: GlossaColors.textSubtle, width: 2),
           ),
           child: Text(
             'Lv ${lesson.requiredLevel}',
@@ -442,8 +439,9 @@ class _LessonPathItem extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: GlossaColors.disabledGray, width: 1.5),
+            color: const Color(0xFFE1E5E5),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: GlossaColors.textSubtle, width: 2),
           ),
           child: Text('Coming soon', style: GlossaTypography.labelSmall),
         );
@@ -484,26 +482,21 @@ class _UnitSection extends StatelessWidget {
               style: GlossaTypography.headlineMedium,
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: GlossaColors.blueNavy, width: 1.5),
+                color: GlossaColors.yellowPrimary,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: GlossaColors.blueNavy, width: 3),
               ),
               child: Text(
                 '$clearedInUnit / $totalInUnit cleared',
-                style: GlossaTypography.labelSmall.copyWith(
+                style: GlossaTypography.labelMedium.copyWith(
                   color: GlossaColors.textDark,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ),
           ],
-        ),
-        const SizedBox(height: Spacing.sm),
-        GlossaProgressBar(
-          progress: totalInUnit > 0 ? clearedInUnit / totalInUnit : 0,
-          fillColor: clearedInUnit == totalInUnit
-              ? GlossaColors.successGreen
-              : GlossaColors.redAction,
         ),
         const SizedBox(height: Spacing.xl),
         ...lessons.map(
