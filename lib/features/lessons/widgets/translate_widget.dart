@@ -73,7 +73,10 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
     try {
       correct = await ref
           .read(gameStateProvider.notifier)
-          .checkAnswer(exercise.id, selectedTileIds: List.from(_selectedTileIds));
+          .checkAnswer(
+            exercise.id,
+            selectedTileIds: List.from(_selectedTileIds),
+          );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -124,14 +127,12 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
               color: GlossaColors.creamPale,
               borderRadius: BorderRadius.circular(Spacing.cardRadius),
               border: Border.all(color: GlossaColors.blueNavy, width: 2),
+              boxShadow: const [GlossaColors.hardCardShadow],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Translate to Newari',
-                  style: GlossaTypography.bodySmall,
-                ),
+                Text('Translate to Newari', style: GlossaTypography.bodySmall),
                 const SizedBox(height: Spacing.sm),
                 Text(
                   exercise.prompt ?? '',
@@ -143,30 +144,28 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
           const SizedBox(height: Spacing.xxl),
 
           // Newari word tiles
-          Text(
-            'Newari word tiles',
-            style: GlossaTypography.headlineSmall,
-          ),
+          Text('Newari word tiles', style: GlossaTypography.headlineSmall),
           const SizedBox(height: Spacing.md),
           Wrap(
             spacing: Spacing.md,
             runSpacing: Spacing.md,
             children: _availableTiles.map((tile) {
               final isSelected = _selectedTileIdSet.contains(tile.id);
-              final tileIndex =
-                  _selectedTileIds.indexWhere((id) => id == tile.id);
+              final tileIndex = _selectedTileIds.indexWhere(
+                (id) => id == tile.id,
+              );
               final displayOrder = tileIndex >= 0 ? tileIndex + 1 : null;
 
               Color bg = GlossaColors.white;
               Color border = GlossaColors.blueNavy;
               if (_submitted && _isCorrect == true && isSelected) {
-                bg = GlossaColors.successGreen.withValues(alpha: 0.25);
+                bg = const Color(0xFFDDF5E5);
                 border = GlossaColors.successGreen;
               } else if (_submitted && _isCorrect == false && isSelected) {
-                bg = GlossaColors.redAction.withValues(alpha: 0.15);
+                bg = GlossaColors.white;
                 border = GlossaColors.redAction;
               } else if (isSelected) {
-                bg = GlossaColors.yellowPrimary.withValues(alpha: 0.6);
+                bg = GlossaColors.yellowPrimary;
               }
 
               return GestureDetector(
@@ -178,6 +177,7 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
                     color: bg,
                     borderRadius: BorderRadius.circular(Spacing.cardRadius),
                     border: Border.all(color: border, width: 2.5),
+                    boxShadow: const [GlossaColors.hardCardShadow],
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -198,7 +198,9 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
                               )
                             : GlossaTypography.headlineSmall,
                       ),
-                      if (tile.isDevanagari && tile.romanization != null && tile.romanization!.isNotEmpty)
+                      if (tile.isDevanagari &&
+                          tile.romanization != null &&
+                          tile.romanization!.isNotEmpty)
                         Text(
                           tile.romanization!,
                           style: GlossaTypography.bodySmall.copyWith(
@@ -266,17 +268,15 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
                   style: GlossaButtonStyle.primary,
                   onPressed:
                       _selectedTileIds.isNotEmpty && !_submitted && !_isChecking
-                          ? _submit
-                          : null,
+                      ? _submit
+                      : null,
                 ),
               ),
             ],
           ),
           const SizedBox(height: Spacing.lg),
           if (_submitted && _isCorrect == true) ...[
-            const XpTipBanner(
-              tip: 'Correct! Well done.',
-            ),
+            const XpTipBanner(tip: 'Correct! Well done.'),
           ],
         ],
       ),

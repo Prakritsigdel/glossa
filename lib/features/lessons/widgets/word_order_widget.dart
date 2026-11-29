@@ -76,7 +76,10 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
     try {
       correct = await ref
           .read(gameStateProvider.notifier)
-          .checkAnswer(exercise.id, selectedTileIds: List.from(_orderedTileIds));
+          .checkAnswer(
+            exercise.id,
+            selectedTileIds: List.from(_orderedTileIds),
+          );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -131,7 +134,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
             children: _availableTiles.map((tile) {
               final alreadySelected = _selectedIdSet.contains(tile.id);
               Color bg = alreadySelected
-                  ? GlossaColors.successGreen.withValues(alpha: 0.25)
+                  ? const Color(0xFFDDF5E5)
                   : GlossaColors.white;
               Color border = alreadySelected
                   ? GlossaColors.successGreen
@@ -146,6 +149,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
                     color: bg,
                     borderRadius: BorderRadius.circular(Spacing.cardRadius),
                     border: Border.all(color: border, width: 2.5),
+                    boxShadow: const [GlossaColors.hardCardShadow],
                   ),
                   child: Center(
                     child: Column(
@@ -183,10 +187,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
           const SizedBox(height: Spacing.xxl),
 
           // Ordered sentence area
-          Text(
-            'Your sentence',
-            style: GlossaTypography.headlineSmall,
-          ),
+          Text('Your sentence', style: GlossaTypography.headlineSmall),
           const SizedBox(height: Spacing.md),
           Container(
             width: double.infinity,
@@ -195,6 +196,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
               color: GlossaColors.creamPale,
               borderRadius: BorderRadius.circular(Spacing.cardRadius),
               border: Border.all(color: GlossaColors.blueNavy, width: 2),
+              boxShadow: const [GlossaColors.hardCardShadow],
             ),
             child: _orderedTiles.isEmpty
                 ? Center(
@@ -248,17 +250,15 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
                   style: GlossaButtonStyle.primary,
                   onPressed:
                       _orderedTileIds.isNotEmpty && !_submitted && !_isChecking
-                          ? _submit
-                          : null,
+                      ? _submit
+                      : null,
                 ),
               ),
             ],
           ),
           const SizedBox(height: Spacing.lg),
           if (_submitted && _isCorrect == true) ...[
-            const XpTipBanner(
-              tip: 'Correct sentence order!',
-            ),
+            const XpTipBanner(tip: 'Correct sentence order!'),
           ],
         ],
       ),

@@ -108,16 +108,13 @@ class _DialogueCompleteContentState
       margin: const EdgeInsets.only(bottom: Spacing.md),
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: isMissing
-            ? GlossaColors.creamPale
-            : GlossaColors.white,
+        color: isMissing ? GlossaColors.creamPale : GlossaColors.white,
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
         border: Border.all(
-          color: isMissing
-              ? GlossaColors.yellowPrimary
-              : GlossaColors.blueNavy,
+          color: isMissing ? GlossaColors.yellowPrimary : GlossaColors.blueNavy,
           width: isMissing ? 3 : 2,
         ),
+        boxShadow: const [GlossaColors.hardCardShadow],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +172,8 @@ class _DialogueCompleteContentState
                 ? GlossaTypography.devanagariMedium.copyWith(fontSize: 20)
                 : GlossaTypography.headlineSmall,
           ),
-          if (!isMissing && line['romanization'] != null &&
+          if (!isMissing &&
+              line['romanization'] != null &&
               line['romanization'].toString().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -202,10 +200,7 @@ class _DialogueCompleteContentState
           const SizedBox(height: Spacing.md),
 
           // Dialogue display
-          Text(
-            'Dialogue',
-            style: GlossaTypography.headlineSmall,
-          ),
+          Text('Dialogue', style: GlossaTypography.headlineSmall),
           const SizedBox(height: Spacing.md),
           ..._dialogue.asMap().entries.map((entry) {
             return _buildDialogueLine(entry.value, entry.key);
@@ -231,13 +226,13 @@ class _DialogueCompleteContentState
               Color bg = GlossaColors.white;
               Color border = GlossaColors.blueNavy;
               if (isCorrectOpt && _submitted) {
-                bg = GlossaColors.successGreen.withValues(alpha: 0.25);
+                bg = const Color(0xFFDDF5E5);
                 border = GlossaColors.successGreen;
               } else if (isWrongSelection) {
-                bg = GlossaColors.redAction.withValues(alpha: 0.15);
+                bg = GlossaColors.white;
                 border = GlossaColors.redAction;
               } else if (isSelected) {
-                bg = GlossaColors.yellowPrimary.withValues(alpha: 0.6);
+                bg = GlossaColors.yellowPrimary;
               }
 
               return GestureDetector(
@@ -253,6 +248,7 @@ class _DialogueCompleteContentState
                     color: bg,
                     borderRadius: BorderRadius.circular(Spacing.cardRadius),
                     border: Border.all(color: border, width: 2.5),
+                    boxShadow: const [GlossaColors.hardCardShadow],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -298,10 +294,10 @@ class _DialogueCompleteContentState
                   onPressed: _submitted || _isChecking
                       ? null
                       : () => setState(() {
-                            _selectedOptionId = null;
-                            _submitted = false;
-                            _isCorrect = null;
-                          }),
+                          _selectedOptionId = null;
+                          _submitted = false;
+                          _isCorrect = null;
+                        }),
                 ),
               ),
               const SizedBox(width: Spacing.md),
@@ -312,17 +308,15 @@ class _DialogueCompleteContentState
                   style: GlossaButtonStyle.primary,
                   onPressed:
                       _selectedOptionId != null && !_submitted && !_isChecking
-                          ? _submit
-                          : null,
+                      ? _submit
+                      : null,
                 ),
               ),
             ],
           ),
           const SizedBox(height: Spacing.lg),
           if (_submitted && _isCorrect == true) ...[
-            const XpTipBanner(
-              tip: 'Great dialogue response!',
-            ),
+            const XpTipBanner(tip: 'Great dialogue response!'),
           ],
         ],
       ),
