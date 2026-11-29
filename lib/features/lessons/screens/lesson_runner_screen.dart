@@ -12,6 +12,7 @@ import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
 import 'package:glossa_app/core/widgets/progress_bar.dart';
 import 'package:glossa_app/core/widgets/simple_illustration.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -104,7 +105,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
             onPressed: () {
               Navigator.pop(context);
               ref.read(gameStateProvider.notifier).resetLesson();
-              context.go(AppRoutes.town);
+              context.go(AppRoutes.townLoading);
             },
             child: const Text('Leave'),
           ),
@@ -191,7 +192,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                 const SizedBox(height: Spacing.md),
                 GlossaButton(
                   label: 'Back to Town',
-                  onPressed: () => context.go(AppRoutes.town),
+                  onPressed: () => context.go(AppRoutes.townLoading),
                 ),
               ],
             ),
@@ -296,7 +297,22 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                 Expanded(
                   child: _completing || _advancing || gs.needsCompletion
                       ? const Center(child: CircularProgressIndicator())
-                      : _buildExercise(exercise, gs),
+                      : Column(
+                          children: [
+                            if (LessonEnemy.forLesson(gs.activeLessonId)
+                                case final enemy?)
+                              LessonEnemyStatus(
+                                enemy: enemy,
+                                totalExercises: gs.exercises.length,
+                                correctAnswers: gs.answers.values
+                                    .where(
+                                      (answer) => answer['correct'] == true,
+                                    )
+                                    .length,
+                              ),
+                            Expanded(child: _buildExercise(exercise, gs)),
+                          ],
+                        ),
                 ),
               ],
             ),
@@ -438,7 +454,7 @@ class _ExerciseUnavailable extends ConsumerWidget {
           label: 'Back to Town',
           onPressed: () {
             ref.read(gameStateProvider.notifier).resetLesson();
-            context.go(AppRoutes.town);
+            context.go(AppRoutes.townLoading);
           },
         ),
       ],
@@ -646,6 +662,7 @@ class _FillBlankPrompt extends StatelessWidget {
           color: GlossaColors.white,
           borderRadius: BorderRadius.circular(Spacing.cardRadius),
           border: Border.all(color: GlossaColors.blueNavy, width: 2),
+          boxShadow: const [GlossaColors.hardCardShadow],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -763,9 +780,10 @@ class _PicturePrompt extends StatelessWidget {
             aspectRatio: 1.1,
             child: Container(
               decoration: BoxDecoration(
-                color: GlossaColors.yellowPrimary.withValues(alpha: 0.6),
+                color: GlossaColors.yellowPrimary,
                 borderRadius: BorderRadius.circular(Spacing.cardRadius),
                 border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
+                boxShadow: const [GlossaColors.hardCardShadow],
               ),
               child: Center(
                 child: SimpleIllustration.supports(imageKey)
@@ -819,11 +837,10 @@ class _AnswerChip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: selected
-                ? GlossaColors.yellowPrimary.withValues(alpha: 0.65)
-                : GlossaColors.white,
+            color: selected ? GlossaColors.yellowPrimary : GlossaColors.white,
             borderRadius: BorderRadius.circular(Spacing.cardRadius),
             border: Border.all(color: color, width: 2),
+            boxShadow: const [GlossaColors.hardCardShadow],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1121,12 +1138,13 @@ class _MatchCard extends StatelessWidget {
         padding: const EdgeInsets.all(Spacing.sm),
         decoration: BoxDecoration(
           color: matched
-              ? GlossaColors.successGreen.withValues(alpha: 0.2)
+              ? const Color(0xFFDDF5E5)
               : selected
-              ? GlossaColors.yellowPrimary.withValues(alpha: 0.65)
+              ? GlossaColors.yellowPrimary
               : GlossaColors.white,
           borderRadius: BorderRadius.circular(Spacing.cardRadius),
           border: Border.all(color: border, width: 2),
+          boxShadow: const [GlossaColors.hardCardShadow],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1289,6 +1307,7 @@ class _WordToPictureExerciseState
                             : GlossaColors.white,
                         borderRadius: BorderRadius.circular(Spacing.cardRadius),
                         border: Border.all(color: color, width: 2),
+                        boxShadow: const [GlossaColors.hardCardShadow],
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
