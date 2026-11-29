@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/models/demo_user.dart';
 import 'package:glossa_app/shared/models/leaderboard_entry.dart';
+import 'package:glossa_app/shared/models/word_inventory.dart';
 
 import 'dart:convert';
 
@@ -201,6 +202,13 @@ class BackendApi {
   Future<DemoUser> _authenticate(String path, Map<String, dynamic> body) async {
     final generation = _sessionGeneration;
     final data = await _request('POST', path, body: body, authenticated: false);
+    final rawUser = data['user'];
+    if (rawUser is! Map<String, dynamic>) {
+      throw const BackendException(
+        'The server returned an invalid authentication response.',
+      );
+    }
+    final user = _user(rawUser);
     await _serializeCredentialMutation(() async {
       if (generation != _sessionGeneration) {
         throw const BackendException(
@@ -217,7 +225,7 @@ class BackendApi {
         'Authentication was superseded by another account change.',
       );
     }
-    return _user(data['user'] as Map<String, dynamic>);
+    return user;
   }
 
   Future<DemoUser> register({
@@ -241,6 +249,9 @@ class BackendApi {
   }
 
   Future<DemoUser> me() async => _user(await _request('GET', '/me'));
+
+  Future<WordInventory> wordInventory() async =>
+      WordInventory.fromJson(await _request('GET', '/me/inventory'));
 
   Future<DemoUser> updateProfile({String? name, int? heroIndex}) async {
     final body = <String, dynamic>{};
@@ -349,24 +360,32 @@ class BackendApi {
     }).toList();
   }
 
-  DemoUser _user(Map<String, dynamic> row) => DemoUser(
-    id: row['id'].toString(),
-    name: row['name'] as String,
-    email: row['email'] as String,
-    heroIndex: row['hero_index'] as int,
-    heroClassName: row['hero_class_name'] as String,
-    level: row['level'] as int,
-    xp: row['xp'] as int,
-    xpToNextLevel: row['xp_to_next_level'] as int,
-    xpInLevel: (row['xp_in_level'] as num?)?.toInt() ?? 0,
-    streak: row['streak'] as int,
-    wordsFound: row['words_found'] as int,
-    lessonsCompleted: row['lessons_completed'] as int,
-    activeCourseId: row['active_course_id'] as String?,
-    heroStats: (row['hero_stats'] as Map<String, dynamic>).map(
-      (key, value) => MapEntry(key, (value as num).toInt()),
-    ),
-  );
+  DemoUser _user(Map<String, dynamic> row) {
+    final rawHeroStats = row['hero_stats'];
+    if (rawHeroStats != null && rawHeroStats is! Map<String, dynamic>) {
+      throw const BackendException(
+        'The server returned an invalid user profile.',
+      );
+    }
+    return DemoUser(
+      id: row['id'].toString(),
+      name: row['name'] as String,
+      email: row['email'] as String,
+      heroIndex: row['hero_index'] as int,
+      heroClassName: row['hero_class_name'] as String,
+      level: row['level'] as int,
+      xp: row['xp'] as int,
+      xpToNextLevel: row['xp_to_next_level'] as int,
+      xpInLevel: (row['xp_in_level'] as num?)?.toInt() ?? 0,
+      streak: row['streak'] as int,
+      wordsFound: row['words_found'] as int,
+      lessonsCompleted: row['lessons_completed'] as int,
+      activeCourseId: row['active_course_id'] as String?,
+      heroStats: (rawHeroStats as Map<String, dynamic>? ?? const {}).map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+    );
+  }
 
   Lesson _lesson(Map<String, dynamic> row) => Lesson(
     id: row['id'] as String,
