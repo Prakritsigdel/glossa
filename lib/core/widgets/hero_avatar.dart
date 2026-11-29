@@ -8,11 +8,10 @@ import '../motion/motion_widgets.dart';
 /// Returns the sprite for a hero's gender and current level.
 ///
 /// The character sheet defines appearance changes at levels 1, 3, 5, and 10.
-/// Girl Lv10 art is not included yet, so girl heroes retain the Lv5 sprite.
 String heroSpriteAsset(int heroIndex, int level) {
   final isGirl = heroIndex == 1;
   if (level >= 10) {
-    return isGirl ? AssetPaths.heroGirlLv5 : AssetPaths.heroBoyLv10;
+    return isGirl ? AssetPaths.heroGirlLv10 : AssetPaths.heroBoyLv10;
   }
   if (level >= 5) {
     return isGirl ? AssetPaths.heroGirlLv5 : AssetPaths.heroBoyLv5;
@@ -30,6 +29,8 @@ class HeroAvatar extends StatelessWidget {
   final double size;
   final bool showBorder;
   final bool animateIdle;
+  final Color? backgroundColor;
+  final bool showShadow;
 
   const HeroAvatar({
     super.key,
@@ -38,6 +39,8 @@ class HeroAvatar extends StatelessWidget {
     this.size = 60,
     this.showBorder = true,
     this.animateIdle = false,
+    this.backgroundColor,
+    this.showShadow = false,
   });
 
   @override
@@ -61,11 +64,16 @@ class HeroAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: GlossaColors.yellowPrimary.withValues(alpha: 0.6),
+        color:
+            backgroundColor ??
+            (showShadow
+                ? GlossaColors.yellowPrimary
+                : GlossaColors.yellowPrimary.withValues(alpha: 0.6)),
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
         border: showBorder
             ? Border.all(color: GlossaColors.blueNavy, width: 2)
             : null,
+        boxShadow: showShadow ? const [GlossaColors.hardCardShadow] : null,
       ),
       child: avatar,
     );
@@ -78,6 +86,7 @@ class HeroAvatarLarge extends StatelessWidget {
   final int level;
   final double size;
   final bool animateIdle;
+  final bool showShadow;
 
   const HeroAvatarLarge({
     super.key,
@@ -85,6 +94,7 @@ class HeroAvatarLarge extends StatelessWidget {
     this.level = 1,
     this.size = 120,
     this.animateIdle = false,
+    this.showShadow = false,
   });
 
   @override
@@ -105,8 +115,11 @@ class HeroAvatarLarge extends StatelessWidget {
       width: size,
       height: size + 20,
       decoration: BoxDecoration(
-        color: GlossaColors.yellowPrimary.withValues(alpha: 0.4),
+        color: showShadow
+            ? GlossaColors.yellowPrimary
+            : GlossaColors.yellowPrimary.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
+        boxShadow: showShadow ? const [GlossaColors.hardCardShadow] : null,
       ),
       child: avatar,
     );
