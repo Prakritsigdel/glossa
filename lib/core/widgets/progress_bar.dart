@@ -1,39 +1,51 @@
 import 'package:flutter/material.dart';
+
 import '../../app/theme/glossa_colors.dart';
 import '../motion/glossa_motion.dart';
 
 /// Segmented progress bar with colored filled blocks (used in loading screens).
 class SegmentedProgressBar extends StatelessWidget {
   final double progress; // 0.0 to 1.0
-  final int totalSegments;
-  final Color filledColor;
-  final Color emptyColor;
   final double height;
+  final int segments;
+  final double gap;
 
   const SegmentedProgressBar({
     super.key,
     required this.progress,
-    this.totalSegments = 10,
-    this.filledColor = GlossaColors.redAction,
-    this.emptyColor = GlossaColors.disabledGray,
-    this.height = 20,
+    this.height = 28,
+    this.segments = 10,
+    this.gap = 8,
   });
 
   @override
   Widget build(BuildContext context) {
-    final filledCount = (progress * totalSegments).round().clamp(0, totalSegments);
+    final value = progress.clamp(0.0, 1.0) * segments;
     return Row(
-      children: List.generate(totalSegments, (i) {
-        final isFilled = i < filledCount;
+      children: List.generate(segments, (index) {
+        final segmentProgress = (value - index).clamp(0.0, 1.0);
         return Expanded(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
+          child: Container(
             height: height,
-            margin: EdgeInsets.only(right: i < totalSegments - 1 ? 4 : 0),
+            margin: EdgeInsets.only(right: index == segments - 1 ? 0 : gap),
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: isFilled ? filledColor : emptyColor,
-              borderRadius: BorderRadius.circular(4),
+              color: GlossaColors.blueNavy,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: GlossaColors.loadingSegmentEmpty),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: segmentProgress,
+                    child: const ColoredBox(color: GlossaColors.redAction),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -46,17 +58,13 @@ class SegmentedProgressBar extends StatelessWidget {
 /// Smoothly animates fill changes over [GlossaMotion.xpFill].
 class GlossaProgressBar extends StatelessWidget {
   final double progress; // 0.0 to 1.0
-  final Color fillColor;
-  final Color trackColor;
   final double height;
   final Duration animationDuration;
 
   const GlossaProgressBar({
     super.key,
     required this.progress,
-    this.fillColor = GlossaColors.redAction,
-    this.trackColor = GlossaColors.progressTrack,
-    this.height = 10,
+    this.height = 18,
     this.animationDuration = GlossaMotion.xpFill,
   });
 
@@ -68,9 +76,11 @@ class GlossaProgressBar extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: BorderRadius.circular(height / 2),
+        color: GlossaColors.progressTrack,
+        border: Border.all(color: GlossaColors.blueNavy, width: 2),
+        borderRadius: BorderRadius.circular(height / 1),
       ),
+      padding: const EdgeInsets.all(2),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height / 2),
         child: TweenAnimationBuilder<double>(
@@ -83,7 +93,7 @@ class GlossaProgressBar extends StatelessWidget {
               widthFactor: animValue.clamp(0.0, 1.0),
               child: Container(
                 decoration: BoxDecoration(
-                  color: fillColor,
+                  color: GlossaColors.redAction,
                   borderRadius: BorderRadius.circular(height / 2),
                 ),
               ),
@@ -105,10 +115,46 @@ class LessonProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlossaProgressBar(
       progress: progress,
-      fillColor: GlossaColors.redAction,
-      trackColor: GlossaColors.blueDeep.withValues(alpha: 0.3),
-      height: 12,
+      height: 16,
       animationDuration: const Duration(milliseconds: 350),
+    );
+  }
+}
+
+/// XP progress with the amount required for the next level beside the bar.
+class XpProgressBar extends StatelessWidget {
+  const XpProgressBar({
+    super.key,
+    required this.currentXP,
+    required this.maxXP,
+    this.height = 18,
+    this.labelColor = GlossaColors.textDark,
+  });
+
+  final int currentXP;
+  final int maxXP;
+  final double height;
+  final Color labelColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeMax = maxXP > 0 ? maxXP : 1;
+    final safeCurrent = currentXP.clamp(0, safeMax);
+    return Row(
+      children: [
+        Expanded(
+          child: GlossaProgressBar(
+            progress: safeCurrent / safeMax,
+            height: height,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '$safeCurrent / $maxXP XP',
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: labelColor, fontWeight: FontWeight.w800),
+        ),
+      ],
     );
   }
 }

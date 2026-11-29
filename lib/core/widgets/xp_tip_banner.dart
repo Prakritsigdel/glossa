@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../app/theme/glossa_colors.dart';
 import '../../app/theme/glossa_typography.dart';
 import '../../core/constants/spacing.dart';
@@ -9,11 +10,7 @@ class XpTipBanner extends StatelessWidget {
   final String tip;
   final int xpAmount;
 
-  const XpTipBanner({
-    super.key,
-    required this.tip,
-    this.xpAmount = 5,
-  });
+  const XpTipBanner({super.key, required this.tip, this.xpAmount = 5});
 
   @override
   Widget build(BuildContext context) {
@@ -24,12 +21,10 @@ class XpTipBanner extends StatelessWidget {
         vertical: Spacing.md,
       ),
       decoration: BoxDecoration(
-        color: GlossaColors.yellowPrimary.withValues(alpha: 0.5),
+        color: GlossaColors.creamPale,
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
-        border: Border.all(
-          color: GlossaColors.yellowPrimary,
-          width: Spacing.borderWidthThin,
-        ),
+        border: Border.all(color: GlossaColors.blueNavy, width: 2),
+        boxShadow: const [GlossaColors.hardCardShadow],
       ),
       child: Row(
         children: [
