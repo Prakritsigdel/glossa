@@ -192,11 +192,22 @@ class BackendApi {
         : jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final detail = decoded is Map ? decoded['detail'] : null;
-      throw BackendException(
-        detail?.toString() ?? 'Request failed (${response.statusCode})',
-      );
+      throw BackendException(_errorMessage(detail, response.statusCode));
     }
     return decoded is Map<String, dynamic> ? decoded : {'data': decoded};
+  }
+
+  String _errorMessage(dynamic detail, int statusCode) {
+    if (detail is List && detail.isNotEmpty && detail.first is Map) {
+      final message = (detail.first as Map)['msg']?.toString();
+      if (message != null && message.isNotEmpty) {
+        return message.startsWith('Value error, ')
+            ? message.substring('Value error, '.length)
+            : message;
+      }
+    }
+    if (detail is String && detail.isNotEmpty) return detail;
+    return 'Request failed ($statusCode). Please try again.';
   }
 
   Future<DemoUser> _authenticate(String path, Map<String, dynamic> body) async {

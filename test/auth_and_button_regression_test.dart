@@ -233,7 +233,7 @@ void main() {
         final passField = find.byType(TextFormField).at(2);
 
         await tester.enterText(nameField, 'Test User');
-        await tester.enterText(emailField, 'test@glossa.dev');
+        await tester.enterText(emailField, 'test@glossa.com');
         await tester.enterText(passField, 'Password123!');
         await tester.pumpAndSettle();
 
@@ -285,7 +285,7 @@ void main() {
         final emailField = find.byType(TextFormField).at(0);
         final passField = find.byType(TextFormField).at(1);
 
-        await tester.enterText(emailField, 'test@glossa.dev');
+        await tester.enterText(emailField, 'test@glossa.com');
         await tester.enterText(passField, 'Password123!');
         await tester.pumpAndSettle();
 

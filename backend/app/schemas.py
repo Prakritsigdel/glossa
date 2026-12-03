@@ -1,15 +1,30 @@
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("email")
+    @classmethod
+    def email_must_end_in_com(cls, value: EmailStr) -> EmailStr:
+        if not str(value).lower().endswith(".com"):
+            raise ValueError("Email address must end in .com")
+        return value
+
 
 class Registration(Credentials):
     name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Enter a username")
+        return value
 
 
 class ProfileUpdate(BaseModel):

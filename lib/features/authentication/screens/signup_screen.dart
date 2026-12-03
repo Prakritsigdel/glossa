@@ -41,6 +41,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     return 3;
   }
 
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty ||
+        !email.contains('@') ||
+        !email.toLowerCase().endsWith('.com')) {
+      return 'Enter an email address ending in .com';
+    }
+    return null;
+  }
+
   String get _codeStrengthLabel {
     switch (_codeStrength) {
       case 0:
@@ -143,12 +153,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   ),
                   const SizedBox(height: Spacing.xxl),
                   // Form fields
-                  Text('Hero name', style: GlossaTypography.labelMedium),
+                  Text('Username', style: GlossaTypography.labelMedium),
                   const SizedBox(height: Spacing.sm),
                   TextFormField(
                     controller: _nameController,
                     decoration: const InputDecoration(
-                      hintText: 'Name your hero',
+                      hintText: 'Choose a username',
                     ),
                     validator: (v) =>
                         (v == null || v.isEmpty) ? 'Enter a hero name' : null,
@@ -162,9 +172,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       hintText: 'you@example.com',
                     ),
                     keyboardType: TextInputType.emailAddress,
-                    validator: (v) => (v == null || !v.contains('@'))
-                        ? 'Enter a valid email'
-                        : null,
+                    validator: _validateEmail,
                   ),
                   const SizedBox(height: Spacing.lg),
                   Text('Password', style: GlossaTypography.labelMedium),
@@ -194,7 +202,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       ),
                     ),
                     validator: (v) => (v == null || v.length < 8)
-                        ? 'Enter at least 8 characters'
+                        ? 'Password must be at least 8 characters'
                         : null,
                   ),
                   const SizedBox(height: Spacing.sm),

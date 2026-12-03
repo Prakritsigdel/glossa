@@ -339,7 +339,9 @@ def health():
 @app.post("/api/v1/auth/register", response_model=AuthOut, status_code=201)
 def register(payload: Registration, db: Session = Depends(db_session)):
     if db.scalar(select(User).where(User.email == payload.email.lower())):
-        raise HTTPException(status_code=409, detail="An account with this email already exists")
+        raise HTTPException(status_code=409, detail="An account with this email already exists. Sign in or use a different email.")
+    if db.scalar(select(User).where(func.lower(User.name) == payload.name.lower())):
+        raise HTTPException(status_code=409, detail="That username is already taken. Choose a different username.")
     # Glossa is English->Newari only; new users are assigned en_new.
     en_new_course = db.scalar(select(Course).where(Course.id == "en_new"))
     user = User(
@@ -353,7 +355,11 @@ def register(payload: Registration, db: Session = Depends(db_session)):
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="An account with this email already exists")
+        if db.scalar(select(User).where(User.email == payload.email.lower())):
+            detail = "An account with this email already exists. Sign in or use a different email."
+        else:
+            detail = "That username is already taken. Choose a different username."
+        raise HTTPException(status_code=409, detail=detail)
     db.refresh(user)
     return auth_output(user, db)
 
