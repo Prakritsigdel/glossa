@@ -46,6 +46,11 @@ def seed() -> None:
             else:
                 course.name = ACTIVE_COURSE["name"]
                 course.description = ACTIVE_COURSE["description"]
+                # The active course must always be published and active so
+                # newly registered learners can discover and enrol in it
+                # during onboarding (lesson-level publication safeguards are
+                # separate and stay untouched).
+                course.is_published = True
                 course.is_active = True
             db.flush()
 
