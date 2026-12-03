@@ -1,3 +1,70 @@
+/// Course identifiers that Glossa currently supports for enrolment.
+///
+/// Additional languages can be enabled by adding their course id here once
+/// their curriculum and backend course row are published.
+abstract final class SupportedCourses {
+  static const String englishToNewari = 'en_new';
+  static const Set<String> ids = {englishToNewari};
+}
+
+/// A language that participates in a course.
+class CourseLanguage {
+  final String id;
+  final String nameEnglish;
+  final String nameNative;
+  final String script;
+
+  const CourseLanguage({
+    required this.id,
+    required this.nameEnglish,
+    required this.nameNative,
+    required this.script,
+  });
+
+  factory CourseLanguage.fromJson(Map<String, dynamic> json) => CourseLanguage(
+    id: json['id'] as String,
+    nameEnglish: json['name_english'] as String,
+    nameNative: json['name_native'] as String,
+    script: json['script'] as String,
+  );
+}
+
+/// A published language course surfaced during onboarding.
+class Course {
+  final String id;
+  final String name;
+  final String? description;
+  final bool isPublished;
+  final CourseLanguage sourceLanguage;
+  final CourseLanguage targetLanguage;
+
+  const Course({
+    required this.id,
+    required this.name,
+    required this.sourceLanguage,
+    required this.targetLanguage,
+    this.description,
+    this.isPublished = true,
+  });
+
+  factory Course.fromJson(Map<String, dynamic> json) => Course(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    description: json['description'] as String?,
+    isPublished: (json['is_published'] as bool?) ?? false,
+    sourceLanguage: CourseLanguage.fromJson(
+      json['source_language'] as Map<String, dynamic>,
+    ),
+    targetLanguage: CourseLanguage.fromJson(
+      json['target_language'] as Map<String, dynamic>,
+    ),
+  );
+
+  /// Display direction, e.g. "English → Newari".
+  String get directionLabel =>
+      '${sourceLanguage.nameEnglish} → ${targetLanguage.nameEnglish}';
+}
+
 /// The status of a lesson on the town path.
 enum LessonStatus { completed, available, locked, unavailable }
 

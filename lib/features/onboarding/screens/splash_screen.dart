@@ -32,9 +32,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   void _navigateNext() {
     if (!mounted) return;
     if (!_minDurationElapsed || !_initializationComplete) return;
-    final isAuthenticated = ref.read(gameStateProvider).isAuthenticated;
-    if (isAuthenticated) {
-      context.go(AppRoutes.town);
+    final state = ref.read(gameStateProvider);
+    if (state.isAuthenticated) {
+      context.go(destinationForAuthenticatedUser(state.user));
     } else {
       context.go(AppRoutes.welcome);
     }

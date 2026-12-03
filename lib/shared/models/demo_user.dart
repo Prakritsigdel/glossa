@@ -81,6 +81,14 @@ class DemoUser {
     if (level <= 6) return 'Guardian';
     return 'Master';
   }
+
+  /// Onboarding is complete once the learner has confirmed a course.
+  ///
+  /// The selected course is persisted by the backend as `active_course_id`,
+  /// so an interrupted onboarding resumes on the language screen after a
+  /// restart instead of skipping ahead to Town.
+  bool get hasCompletedOnboarding =>
+      activeCourseId != null && activeCourseId!.isNotEmpty;
 }
 
 /// Empty unauthenticated state. Progress values stay at their model defaults.

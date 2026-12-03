@@ -249,15 +249,15 @@ class GameStateNotifier extends StateNotifier<GameState> {
   }
 
   /// Load courses, languages, units, and lessons after authentication.
+  ///
+  /// The course is only assigned after the learner confirms one on the
+  /// language selection screen. Until then the account has no active course
+  /// and onboarding resumes there after a restart.
   Future<void> _loadAuthenticatedState(DemoUser user, int generation) async {
     try {
-      if (user.activeCourseId != 'en_new') {
-        await api.updateActiveCourse('en_new');
-        if (!_isCurrentSession(generation)) return;
-        user = await api.me();
-      }
-      final lessons = user.activeCourseId == 'en_new'
-          ? await api.lessons(courseId: 'en_new')
+      final courseId = user.activeCourseId;
+      final lessons = courseId != null && courseId.isNotEmpty
+          ? await api.lessons(courseId: courseId)
           : <Lesson>[];
       if (_isCurrentSession(generation)) {
         state = GameState(
@@ -302,9 +302,26 @@ class GameStateNotifier extends StateNotifier<GameState> {
     } catch (_) {}
   }
 
+  /// Persist the learner's confirmed course and load its lessons.
+  ///
+  /// Repeated calls for an already enrolled course are a no-op, which keeps
+  /// the onboarding confirmation safe against duplicate taps or retries.
+  Future<void> enrollInCourse(String courseId) async {
+    final generation = _authGeneration;
+    final userId = state.user.id;
+    if (state.user.activeCourseId == courseId) return;
+    final user = await api.updateActiveCourse(courseId);
+    if (!_isCurrentSession(generation) || state.user.id != userId) return;
+    state = state.copyWith(user: user, clearError: true);
+    final lessons = await api.lessons(
+      courseId: user.activeCourseId ?? courseId,
+    );
+    if (_isCurrentSession(generation) && state.user.id == userId) {
+      state = state.copyWith(lessons: lessons, clearError: true);
+    }
+  }
+
   // ─── Single course (English -> Newari) ─────────────────────────
-  /// Glossa is English->Newari only. en_new is assigned automatically;
-  /// there is no language or course selection for the user.
   bool canStartLesson(String lessonId) => state.lessons.any(
     (l) =>
         l.id == lessonId &&
