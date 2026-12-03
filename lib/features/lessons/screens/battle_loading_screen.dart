@@ -65,7 +65,12 @@ class _BattleLoadingScreenState extends ConsumerState<BattleLoadingScreen>
   @override
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
-    final enemy = LessonEnemy.forLesson(gs.activeLessonId);
+    final lesson = ref.watch(activeLessonProvider);
+    final enemy = LessonEnemy.forLesson(
+      gs.activeLessonId,
+      isCheckpoint: lesson?.isCheckpoint ?? false,
+      isCapstone: lesson?.isCapstone ?? false,
+    );
 
     return PopScope(
       canPop: false,

@@ -19,6 +19,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.curriculum_blueprint import SUPPORTED_ILLUSTRATION_KEYS, load_curriculum
 from app.models import Attempt, Exercise, LessonProgress
+from app.progression import compute_hero_stats, level_state
 
 DEV_API_URL = os.getenv("GLOSSA_DEV_API_URL", "").rstrip("/")
 DEV_DB_URL = os.getenv("GLOSSA_DEV_DATABASE_URL", "").strip()
@@ -28,10 +29,25 @@ CONTENT = load_curriculum()
 LESSONS = CONTENT["lessons"]
 WORD_IDS = {word["id"] for word in CONTENT["words"]}
 LESSON_IDS = [lesson["id"] for lesson in LESSONS]
+LESSONS_BY_ID = {lesson["id"]: lesson for lesson in LESSONS}
+SOURCE_EXERCISES = {
+    lesson["id"]: {exercise["id"]: exercise for exercise in lesson["exercises"]}
+    for lesson in LESSONS
+}
+TOTAL_EXERCISES = CONTENT["progression"]["totals"]["exercises"]
+TOTAL_XP = CONTENT["progression"]["totals"]["xp_max"]
+REPLAY_MULTIPLIER_JOURNEY = CONTENT["progression"]["rules"]["replay_xp_multiplier"]
+FINAL_LEVEL, FINAL_XP_IN_LEVEL, FINAL_XP_TO_NEXT = level_state(TOTAL_XP)
 CHECKPOINT_IDS = {
     lesson["id"] for lesson in LESSONS if lesson.get("is_checkpoint")
 }
 ACTIVE_TYPES = {"matchWords", "fillBlank", "pictureToWord", "wordToPicture"}
+
+
+def _lesson_source_xp(lesson_id: str, exercise_ids) -> int:
+    return sum(
+        SOURCE_EXERCISES[lesson_id][exercise_id]["xp"] for exercise_id in exercise_ids
+    )
 
 requires_dev_environment = unittest.skipUnless(
     DEV_API_URL and DEV_DB_URL,
@@ -76,12 +92,17 @@ class TestFullCurriculumJourney(unittest.TestCase):
             db.commit()
 
     def _register(self, prefix: str = "stage81") -> tuple[dict, str]:
-        email = f"{prefix}-{uuid.uuid4().hex}@example.com"
+        suffix = uuid.uuid4().hex[:10]
+        email = f"{prefix}-{suffix}@example.com"
         self.created_emails.add(email)
         password = "Stage81Journey123!"
         response = self.client.post(
             "/api/v1/auth/register",
-            json={"name": "Stage 8.1 learner", "email": email, "password": password},
+            json={
+                "name": f"Stage 8.1 learner {suffix}",
+                "email": email,
+                "password": password,
+            },
         )
         self.assertIn(response.status_code, (200, 201), response.text)
         body = response.json()
@@ -312,13 +333,12 @@ class TestFullCurriculumJourney(unittest.TestCase):
         token = auth["access_token"]
 
         lessons = self._get_json("/api/v1/lessons", token)
-        self.assertEqual(len(LESSONS), 15)
-        self.assertEqual(len(lessons), 15)
+        self.assertEqual(len(lessons), len(LESSONS))
         self.assertEqual([row["id"] for row in lessons], LESSON_IDS)
         self.assertEqual(len({row["unit_id"] for row in lessons}), 5)
         self.assertEqual(
             sum(row["planned_exercise_count"] for row in lessons),
-            162,
+            TOTAL_EXERCISES,
         )
         self.assertTrue(all(not row["is_published"] for row in lessons))
         self.assertEqual(lessons[0]["availability"], "available")
@@ -426,7 +446,9 @@ class TestFullCurriculumJourney(unittest.TestCase):
             profile = self._get_json("/api/v1/me", token)
             self.assertEqual(profile["lessons_completed"], expected_lesson_count)
             if lesson_index == 1:
-                self.assertEqual(profile["words_found"], 6)
+                self.assertEqual(
+                    profile["words_found"], len(LESSONS[0]["new_word_ids"])
+                )
             if lesson_index < len(LESSONS):
                 refreshed = self._get_json("/api/v1/lessons", token)
                 self.assertEqual(refreshed[lesson_index]["availability"], "available")
@@ -436,33 +458,34 @@ class TestFullCurriculumJourney(unittest.TestCase):
                     )
 
         self.assertEqual(seen_types, ACTIVE_TYPES)
-        self.assertEqual(total_xp, 620)
+        self.assertEqual(total_xp, TOTAL_XP)
         self.assertEqual(len(unit_ids), 5)
         profile = self._get_json("/api/v1/me", token)
-        self.assertEqual(profile["xp"], 620)
-        self.assertEqual(profile["xp_in_level"], 70)
-        self.assertEqual(profile["xp_to_next_level"], 200)
-        self.assertEqual(profile["level"], 5)
-        self.assertEqual(profile["words_found"], 70)
-        self.assertEqual(profile["lessons_completed"], 15)
+        self.assertEqual(profile["xp"], TOTAL_XP)
+        self.assertEqual(profile["xp_in_level"], FINAL_XP_IN_LEVEL)
+        self.assertEqual(profile["xp_to_next_level"], FINAL_XP_TO_NEXT)
+        self.assertEqual(profile["level"], FINAL_LEVEL)
+        self.assertEqual(profile["words_found"], len(WORD_IDS))
+        self.assertEqual(profile["lessons_completed"], len(LESSONS))
+        self.assertEqual(profile["hero_stats"], compute_hero_stats(LESSON_IDS))
         self.assertEqual(
             profile["hero_stats"],
-            {"hp": 200, "attack": 25, "defense": 22, "speed": 21, "magic": 23},
+            CONTENT["progression"]["totals"]["final_stats"],
         )
         town = self._get_json("/api/v1/courses/en_new/town-map", token)
-        self.assertEqual(len(town), 15)
+        self.assertEqual(len(town), len(LESSONS))
         self.assertTrue(all(row["availability"] == "completed" for row in town))
         progress = self._get_json("/api/v1/courses/en_new/progress", token)
         self.assertEqual(progress, {
             "course_id": "en_new",
-            "completed_lessons": 15,
-            "total_lessons": 15,
+            "completed_lessons": len(LESSONS),
+            "total_lessons": len(LESSONS),
             "is_complete": True,
         })
         leaderboard = self._get_json("/api/v1/leaderboard?filter=alltime", token)
         current = next(row for row in leaderboard if row["is_current_user"])
-        self.assertEqual(current["xp"], 620)
-        self.assertEqual(current["level"], 5)
+        self.assertEqual(current["xp"], TOTAL_XP)
+        self.assertEqual(current["level"], FINAL_LEVEL)
 
         second, _ = self._register("stage81-isolation")
         isolated = self._get_json("/api/v1/me", second["access_token"])
@@ -493,9 +516,13 @@ class TestFullCurriculumJourney(unittest.TestCase):
         auth, _ = self._register("stage81-mistakes")
         token = auth["access_token"]
 
-        first_exercises = self._db_exercises("L01")
+        first_lesson = LESSONS[0]
+        first_lesson_id = first_lesson["id"]
+        first_exercises = self._db_exercises(first_lesson_id)
+        self.assertEqual(len(first_exercises), first_lesson["exercise_count"])
+        wrong_count = 3
         start = self.client.post(
-            "/api/v1/lessons/L01/start",
+            f"/api/v1/lessons/{first_lesson_id}/start",
             headers=self._headers(token),
         )
         self.assertEqual(start.status_code, 200, start.text)
@@ -503,7 +530,7 @@ class TestFullCurriculumJourney(unittest.TestCase):
         wrong_feedback = {}
         for index, exercise in enumerate(first_exercises):
             wrong_feedback[exercise.id] = self._answer_exercise(
-                exercise, token, first_run, correct=index >= 3
+                exercise, token, first_run, correct=index >= wrong_count
             )
         first_wrong = first_exercises[0]
         if first_wrong.exercise_type == "matchWords":
@@ -517,7 +544,7 @@ class TestFullCurriculumJourney(unittest.TestCase):
             else {"selected_option_id": first_wrong.answer_id}
         )
         duplicate = self._post_answer(
-            "L01",
+            first_lesson_id,
             token,
             first_run,
             {"exercise_id": first_wrong.id, **alternate_answer},
@@ -525,14 +552,14 @@ class TestFullCurriculumJourney(unittest.TestCase):
         self.assertEqual(duplicate.status_code, 409)
 
         review_queue_response = self.client.get(
-            f"/api/v1/lessons/L01/runs/{first_run}/review-queue",
+            f"/api/v1/lessons/{first_lesson_id}/runs/{first_run}/review-queue",
             headers=self._headers(token),
         )
         self.assertEqual(review_queue_response.status_code, 200)
         expected_review_ids = [
             exercise.id
             for index, exercise in enumerate(first_exercises)
-            if index < 3 and exercise.exercise_type != "matchWords"
+            if index < wrong_count and exercise.exercise_type != "matchWords"
         ]
         review_queue = review_queue_response.json()["review_queue"]
         self.assertEqual(review_queue, expected_review_ids)
@@ -552,7 +579,7 @@ class TestFullCurriculumJourney(unittest.TestCase):
                 "selected_option_id": wrong_option_id,
             }
             wrong_review = self._post_answer(
-                "L01", token, first_run, wrong_review_payload
+                first_lesson_id, token, first_run, wrong_review_payload
             )
             self.assertEqual(wrong_review.status_code, 200, wrong_review.text)
             self.assertFalse(wrong_review.json()["correct"])
@@ -562,19 +589,19 @@ class TestFullCurriculumJourney(unittest.TestCase):
                 wrong_review.json()["correct_option_id"], exercise.answer_id
             )
             duplicate_review = self._post_answer(
-                "L01", token, first_run, wrong_review_payload
+                first_lesson_id, token, first_run, wrong_review_payload
             )
             self.assertEqual(duplicate_review.json(), wrong_review.json())
             self.assertEqual(
                 self.client.get(
-                    f"/api/v1/lessons/L01/runs/{first_run}/review-queue",
+                    f"/api/v1/lessons/{first_lesson_id}/runs/{first_run}/review-queue",
                     headers=self._headers(token),
                 ).json()["review_queue"],
                 review_queue,
             )
 
             correct_review = self._post_answer(
-                "L01",
+                first_lesson_id,
                 token,
                 first_run,
                 {
@@ -591,7 +618,7 @@ class TestFullCurriculumJourney(unittest.TestCase):
             review_queue.remove(exercise.id)
             self.assertEqual(
                 self.client.get(
-                    f"/api/v1/lessons/L01/runs/{first_run}/review-queue",
+                    f"/api/v1/lessons/{first_lesson_id}/runs/{first_run}/review-queue",
                     headers=self._headers(token),
                 ).json()["review_queue"],
                 review_queue,
@@ -599,85 +626,141 @@ class TestFullCurriculumJourney(unittest.TestCase):
         self.assertFalse(review_queue)
 
         result_response = self.client.post(
-            "/api/v1/lessons/L01/attempts",
+            f"/api/v1/lessons/{first_lesson_id}/attempts",
             headers=self._headers(token),
             json={"run_id": first_run},
         )
         self.assertEqual(result_response.status_code, 200, result_response.text)
         first_result = result_response.json()
+        expected_earned = _lesson_source_xp(
+            first_lesson_id,
+            [exercise.id for exercise in first_exercises[wrong_count:]],
+        )
+        expected_missed_words = {
+            exercise["target_word_id"]
+            for index, exercise in enumerate(first_lesson["exercises"])
+            if index < wrong_count and exercise.get("target_word_id")
+        }
         self.assertTrue(first_result["passed"])
-        self.assertEqual(first_result["correct_answers"], 7)
-        self.assertEqual(first_result["total_questions"], 10)
+        self.assertEqual(
+            first_result["correct_answers"], len(first_exercises) - wrong_count
+        )
+        self.assertEqual(first_result["total_questions"], len(first_exercises))
         self.assertEqual(first_result["mistakes_corrected"], len(expected_review_ids))
-        self.assertEqual(first_result["earned_xp"], 14)
-        self.assertEqual(first_result["credited_xp"], 14)
-        self.assertEqual(len(first_result["missed_vocabulary"]), 2)
-        self.assertEqual(len({row["exercise_id"] for row in first_result["results"]}), 10)
+        self.assertEqual(first_result["earned_xp"], expected_earned)
+        self.assertEqual(first_result["credited_xp"], expected_earned)
+        self.assertEqual(
+            {row["id"] for row in first_result["missed_vocabulary"]},
+            expected_missed_words,
+        )
+        self.assertEqual(
+            len({row["exercise_id"] for row in first_result["results"]}),
+            len(first_exercises),
+        )
 
         duplicate_finish = self.client.post(
-            "/api/v1/lessons/L01/attempts",
+            f"/api/v1/lessons/{first_lesson_id}/attempts",
             headers=self._headers(token),
             json={"run_id": first_run},
         )
         self.assertEqual(duplicate_finish.status_code, 200)
         self.assertEqual(duplicate_finish.json(), first_result)
 
-        # Regular L02 opens despite L01's mistakes.
-        second_result, _, _ = self._play_lesson("L02", token)
+        # Regular lessons open despite L01's mistakes.
+        second_result, _, _ = self._play_lesson(LESSON_IDS[1], token)
         self.assertTrue(second_result["passed"])
 
-        checkpoint_source = next(lesson for lesson in LESSONS if lesson["id"] == "L03")
-        checkpoint_exercises = self._db_exercises("L03")
-        self.assertIn("L03", CHECKPOINT_IDS)
-        self.assertEqual(len(checkpoint_exercises), 12)
-        failed, _, _ = self._play_lesson("L03", token, wrong_indexes={9, 10, 11})
+        checkpoint = next(lesson for lesson in LESSONS if lesson["is_checkpoint"])
+        checkpoint_id = checkpoint["id"]
+        checkpoint_exercises = self._db_exercises(checkpoint_id)
+        self.assertIn(checkpoint_id, CHECKPOINT_IDS)
+        self.assertEqual(len(checkpoint_exercises), checkpoint["exercise_count"])
+        # Complete every regular lesson before the checkpoint so it unlocks.
+        for lesson in LESSONS:
+            if lesson["number"] >= checkpoint["number"]:
+                break
+            if lesson["id"] == first_lesson_id or lesson["id"] == LESSON_IDS[1]:
+                continue
+            played, _, _ = self._play_lesson(lesson["id"], token)
+            self.assertTrue(played["passed"], lesson["id"])
+
+        completed_before_checkpoint = [
+            lesson["id"]
+            for lesson in LESSONS
+            if lesson["number"] < checkpoint["number"]
+        ]
+        # Missing one exercise keeps a checkpoint below its pass threshold.
+        failed, _, _ = self._play_lesson(
+            checkpoint_id, token, wrong_indexes={len(checkpoint_exercises) - 1}
+        )
         self.assertFalse(failed["passed"])
         self.assertFalse(failed["completed"])
-        self.assertEqual(failed["correct_answers"], 9)
-        self.assertEqual(failed["passing_threshold"], 80)
-        self.assertEqual(failed["earned_xp"], 28)
-        self.assertEqual(failed["credited_xp"], 28)
-        self.assertEqual(failed["stat_gains"], {})
-        self.assertEqual(failed["hero_stats"]["hp"], 110)
-        town = self._get_json("/api/v1/courses/en_new/town-map", token)
+        self.assertEqual(failed["correct_answers"], len(checkpoint_exercises) - 1)
+        self.assertEqual(failed["total_questions"], len(checkpoint_exercises))
         self.assertEqual(
-            next(row for row in town if row["id"] == "L04")["availability"],
+            failed["passing_threshold"],
+            round(float(checkpoint["pass_threshold"]) * 100),
+        )
+        failed_earned = _lesson_source_xp(
+            checkpoint_id,
+            [
+                exercise.id
+                for exercise in checkpoint_exercises[:-1]
+            ],
+        )
+        self.assertEqual(failed["earned_xp"], failed_earned)
+        self.assertEqual(failed["credited_xp"], failed_earned)
+        self.assertEqual(failed["stat_gains"], {})
+        self.assertEqual(
+            failed["hero_stats"], compute_hero_stats(completed_before_checkpoint)
+        )
+        town = self._get_json("/api/v1/courses/en_new/town-map", token)
+        next_lesson_id = LESSON_IDS[LESSON_IDS.index(checkpoint_id) + 1]
+        self.assertEqual(
+            next(row for row in town if row["id"] == next_lesson_id)["availability"],
             "locked",
         )
 
-        passed, _, _ = self._play_lesson("L03", token, wrong_indexes={10, 11})
+        passed, _, _ = self._play_lesson(checkpoint_id, token)
         self.assertTrue(passed["passed"])
         self.assertTrue(passed["completed"])
-        self.assertEqual(passed["correct_answers"], 10)
-        self.assertEqual(passed["earned_xp"], 32)
-        self.assertEqual(passed["credited_xp"], 4)
-        self.assertEqual(passed["stat_gains"], checkpoint_source["stat_gains"])
+        self.assertEqual(passed["correct_answers"], len(checkpoint_exercises))
+        checkpoint_xp_max = sum(
+            exercise["xp"] for exercise in checkpoint["exercises"]
+        )
+        self.assertEqual(passed["earned_xp"], checkpoint_xp_max)
+        self.assertEqual(passed["credited_xp"], checkpoint_xp_max - failed_earned)
+        self.assertEqual(passed["stat_gains"], checkpoint["stat_gains"])
 
-        replay, _, _ = self._play_lesson("L03", token)
+        replay, _, _ = self._play_lesson(checkpoint_id, token)
         self.assertTrue(replay["already_completed"])
-        self.assertEqual(replay["earned_xp"], 40)
-        self.assertEqual(replay["credited_xp"], 10)
+        self.assertEqual(replay["earned_xp"], checkpoint_xp_max)
+        self.assertEqual(
+            replay["credited_xp"],
+            int(checkpoint_xp_max * REPLAY_MULTIPLIER_JOURNEY),
+        )
         self.assertEqual(replay["stat_gains"], {})
 
-        replay_l01, _, _ = self._play_lesson("L01", token)
-        self.assertTrue(replay_l01["already_completed"])
-        self.assertEqual(replay_l01["credited_xp"], 5)
-        self.assertEqual(replay_l01["stat_gains"], {})
+        replay_first, _, _ = self._play_lesson(first_lesson_id, token)
+        self.assertTrue(replay_first["already_completed"])
+        self.assertEqual(replay_first["earned_xp"], first_lesson["xp_max"])
+        self.assertEqual(
+            replay_first["credited_xp"],
+            int(first_lesson["xp_max"] * REPLAY_MULTIPLIER_JOURNEY),
+        )
+        self.assertEqual(replay_first["stat_gains"], {})
         profile = self._get_json("/api/v1/me", token)
-        self.assertEqual(profile["lessons_completed"], 3)
-        expected_stats = dict(CONTENT["progression"]["base_stats"])
-        for lesson_id in ("L01", "L02", "L03"):
-            for stat, gain in next(
-                lesson for lesson in LESSONS if lesson["id"] == lesson_id
-            )["stat_gains"].items():
-                expected_stats[stat] += gain
-        self.assertEqual(profile["hero_stats"], expected_stats)
+        completed_ids = [*completed_before_checkpoint, checkpoint_id]
+        self.assertEqual(profile["lessons_completed"], len(completed_ids))
+        self.assertEqual(
+            profile["hero_stats"], compute_hero_stats(completed_ids)
+        )
         with self.db_session() as db:
             self.assertEqual(
                 db.scalar(
                     select(func.count()).select_from(LessonProgress).where(
                         LessonProgress.user_id == auth["user"]["id"],
-                        LessonProgress.lesson_id == "L03",
+                        LessonProgress.lesson_id == checkpoint_id,
                         LessonProgress.completed_at.is_not(None),
                     )
                 ),
@@ -693,16 +776,14 @@ class TestFullCurriculumJourney(unittest.TestCase):
         auth = self._login(JOURNEY_USER_EMAIL, JOURNEY_USER_PASSWORD)
         token = auth["access_token"]
         profile = self._get_json("/api/v1/me", token)
-        self.assertEqual(profile["lessons_completed"], 15)
-        self.assertEqual(profile["xp"], 620)
-        self.assertEqual(profile["level"], 5)
-        self.assertEqual(profile["xp_in_level"], 70)
-        self.assertEqual(profile["words_found"], 70)
-        self.assertEqual(profile["hero_stats"], {
-            "hp": 200, "attack": 25, "defense": 22, "speed": 21, "magic": 23,
-        })
+        self.assertEqual(profile["lessons_completed"], len(LESSONS))
+        self.assertEqual(profile["xp"], TOTAL_XP)
+        self.assertEqual(profile["level"], FINAL_LEVEL)
+        self.assertEqual(profile["xp_in_level"], FINAL_XP_IN_LEVEL)
+        self.assertEqual(profile["words_found"], len(WORD_IDS))
+        self.assertEqual(profile["hero_stats"], compute_hero_stats(LESSON_IDS))
         lessons = self._get_json("/api/v1/lessons", token)
-        self.assertEqual(len(lessons), 15)
+        self.assertEqual(len(lessons), len(LESSONS))
         self.assertTrue(all(lesson["availability"] == "completed" for lesson in lessons))
 
 

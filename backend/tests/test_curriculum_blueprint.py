@@ -56,48 +56,69 @@ class TestNewariCurriculum(unittest.TestCase):
     def test_source_has_expected_dynamic_totals_and_playable_formats(self):
         content = load_curriculum()
         validate_curriculum(content)
+        lessons = content["lessons"]
+        total_exercises = sum(len(lesson["exercises"]) for lesson in lessons)
+        total_xp = sum(lesson["xp_max"] for lesson in lessons)
+
+        # Structural invariants: full vocabulary coverage, one checkpoint per
+        # unit, and internal totals that match the declared progression.
         self.assertEqual(len(content["units"]), 5)
         self.assertEqual(len(content["words"]), 70)
-        self.assertEqual(len(content["lessons"]), 15)
+        self.assertGreater(len(lessons), 0)
         self.assertEqual(
-            sum(len(lesson["exercises"]) for lesson in content["lessons"]), 162
+            total_exercises, content["progression"]["totals"]["exercises"]
         )
-        self.assertEqual(
-            sum(lesson["xp_max"] for lesson in content["lessons"]), 620
-        )
+        self.assertEqual(total_xp, content["progression"]["totals"]["xp_max"])
         self.assertEqual(
             {
                 exercise["type"]
-                for lesson in content["lessons"]
+                for lesson in lessons
                 for exercise in lesson["exercises"]
             },
             {"matchWords", "fillBlank", "pictureToWord", "wordToPicture"},
         )
         self.assertEqual(
-            sum(lesson["is_checkpoint"] for lesson in content["lessons"]), 5
+            sum(lesson["is_checkpoint"] for lesson in lessons),
+            len(content["units"]),
         )
-        self.assertTrue(all(not lesson["is_published"] for lesson in content["lessons"]))
+        self.assertTrue(all(not lesson["is_published"] for lesson in lessons))
+        # Units must list every lesson in play order.
+        listed_ids = [
+            lesson_id for unit in content["units"] for lesson_id in unit["lesson_ids"]
+        ]
+        self.assertEqual(sorted(listed_ids), sorted(lesson["id"] for lesson in lessons))
 
     def test_source_rejects_dangling_words_and_malformed_playable_layouts(self):
         source = load_curriculum()
+
+        def locate(exercise_type: str) -> tuple[int, int]:
+            for lesson_index, lesson in enumerate(source["lessons"]):
+                for exercise_index, exercise in enumerate(lesson["exercises"]):
+                    if exercise["type"] == exercise_type:
+                        return lesson_index, exercise_index
+            raise AssertionError(f"curriculum contains no {exercise_type} exercise")
+
+        pair_lesson, pair_exercise = locate("matchWords")
         invalid_pair = deepcopy(source)
-        invalid_pair["lessons"][0]["exercises"][0]["pairs"][0]["word_id"] = (
-            "missing-word"
-        )
+        invalid_pair["lessons"][pair_lesson]["exercises"][pair_exercise]["pairs"][0][
+            "word_id"
+        ] = "missing-word"
         with self.assertRaisesRegex(ValueError, "unknown pair word"):
             validate_curriculum(invalid_pair)
 
+        blank_lesson, blank_exercise = locate("fillBlank")
         missing_blank = deepcopy(source)
-        missing_blank["lessons"][0]["exercises"][1]["layout"]["sentence"] = [
-            {"text": "No answer slot"}
-        ]
+        missing_blank["lessons"][blank_lesson]["exercises"][blank_exercise]["layout"][
+            "sentence"
+        ] = [{"text": "No answer slot"}]
         with self.assertRaisesRegex(ValueError, "exactly one blank"):
             validate_curriculum(missing_blank)
 
+        picture_lesson, picture_exercise = locate("pictureToWord")
         unsupported_picture = deepcopy(source)
-        unsupported_picture["lessons"][4]["exercises"][6]["options"][0]["image_key"] = (
-            "unknown-image"
-        )
+        unsupported_picture["lessons"][picture_lesson]["exercises"][picture_exercise][
+            "image_key"
+        ] = "unknown-image"
         with self.assertRaisesRegex(ValueError, "unsupported illustration"):
             validate_curriculum(unsupported_picture)
 
@@ -122,18 +143,24 @@ class TestNewariCurriculum(unittest.TestCase):
             db.add(legacy_lesson)
             db.commit()
 
+            content = load_curriculum()
+            total_exercises = sum(
+                len(lesson["exercises"]) for lesson in content["lessons"]
+            )
             first = seed_curriculum(db)
             db.commit()
             second = seed_curriculum(db)
             db.commit()
 
-            self.assertEqual(first["unit_count"], 5)
-            self.assertEqual(first["lesson_count"], 15)
-            self.assertEqual(first["exercise_count"], 162)
-            self.assertEqual(first["word_count"], 70)
-            self.assertEqual(first["xp_max"], 620)
-            self.assertEqual(first["lessons_created"], 15)
-            self.assertEqual(first["exercises_created"], 162)
+            self.assertEqual(first["unit_count"], len(content["units"]))
+            self.assertEqual(first["lesson_count"], len(content["lessons"]))
+            self.assertEqual(first["exercise_count"], total_exercises)
+            self.assertEqual(first["word_count"], len(content["words"]))
+            self.assertEqual(first["xp_max"], sum(
+                lesson["xp_max"] for lesson in content["lessons"]
+            ))
+            self.assertEqual(first["lessons_created"], len(content["lessons"]))
+            self.assertEqual(first["exercises_created"], total_exercises)
             self.assertEqual(second["lessons_created"], 0)
             self.assertEqual(second["exercises_created"], 0)
             self.assertEqual(
@@ -165,13 +192,23 @@ class TestNewariCurriculum(unittest.TestCase):
                     .where(Unit.curriculum_version == CURRICULUM_VERSION)
                 )
             )
-            self.assertEqual(len(active_units), 5)
-            self.assertEqual(len(active_lessons), 15)
-            self.assertEqual(len(active_exercises), 162)
+            self.assertEqual(len(active_units), len(content["units"]))
+            self.assertEqual(len(active_lessons), len(content["lessons"]))
+            self.assertEqual(len(active_exercises), total_exercises)
             self.assertTrue(all(not lesson.is_published for lesson in active_lessons))
             self.assertTrue(
                 all(exercise.audio_key is None for exercise in active_exercises)
             )
+            # Within every unit the lesson sequences are unique and ordered
+            # 1..n so the town map and prerequisite chain keep their order.
+            lessons_by_unit: dict[int, list[Lesson]] = {}
+            for lesson in active_lessons:
+                lessons_by_unit.setdefault(lesson.unit_id, []).append(lesson)
+            for unit in active_units:
+                sequences = sorted(
+                    lesson.sequence for lesson in lessons_by_unit[unit.id]
+                )
+                self.assertEqual(sequences, list(range(1, len(sequences) + 1)))
 
     def test_seed_refuses_to_overwrite_a_historical_id_collision(self):
         with self.Session() as db:

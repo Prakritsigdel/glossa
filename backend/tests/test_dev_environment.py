@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.config import content_environment, development_content_enabled, settings
-from app.curriculum_blueprint import seed_curriculum
+from app.curriculum_blueprint import load_curriculum, seed_curriculum
 from app.database import Base
 from app.main import (
     DEVELOPMENT_CONTENT_NOTICE,
@@ -111,7 +111,12 @@ class TestContentEnvironment(unittest.TestCase):
         response = self.client.get("/api/v1/lessons/L01/exercises")
         self.assertEqual(response.status_code, 200, response.text)
         exercises = response.json()
-        self.assertEqual(len(exercises), 10)
+        curriculum_lessons = {
+            lesson["id"]: lesson for lesson in load_curriculum()["lessons"]
+        }
+        self.assertEqual(
+            len(exercises), len(curriculum_lessons["L01"]["exercises"])
+        )
         self.assertTrue(all(exercise["audio_key"] is None for exercise in exercises))
         self.assertTrue(
             all(
@@ -132,7 +137,7 @@ class TestContentEnvironment(unittest.TestCase):
         town = self.client.get("/api/v1/courses/en_new/town-map")
         self.assertEqual(town.status_code, 200)
         rows = {lesson["id"]: lesson for lesson in town.json()}
-        self.assertEqual(len(rows), 15)
+        self.assertEqual(len(rows), len(load_curriculum()["lessons"]))
         self.assertEqual(rows["L01"]["availability"], "unavailable")
         self.assertFalse(rows["L01"]["is_published"])
 

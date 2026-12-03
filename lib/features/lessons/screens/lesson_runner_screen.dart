@@ -180,6 +180,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   @override
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
+    final lesson = ref.watch(activeLessonProvider);
     if (gs.exercises.isEmpty) {
       return Scaffold(
         backgroundColor: GlossaColors.creamBackground,
@@ -299,7 +300,11 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                       ? const Center(child: CircularProgressIndicator())
                       : Column(
                           children: [
-                            if (LessonEnemy.forLesson(gs.activeLessonId)
+                            if (LessonEnemy.forLesson(
+                                  gs.activeLessonId,
+                                  isCheckpoint: lesson?.isCheckpoint ?? false,
+                                  isCapstone: lesson?.isCapstone ?? false,
+                                )
                                 case final enemy?)
                               LessonEnemyStatus(
                                 enemy: enemy,

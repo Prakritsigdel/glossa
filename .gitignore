@@ -66,3 +66,7 @@ app.*.map.json
 
 # Extracted reference assets
 _hero_ui_extracted/
+
+# Database backups and disposable test artifacts (kept outside the repo)
+backups/
+*.dump

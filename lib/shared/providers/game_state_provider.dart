@@ -741,6 +741,21 @@ final gameStateProvider = StateNotifierProvider<GameStateNotifier, GameState>(
   (ref) => GameStateNotifier(ref.watch(backendApiProvider)),
 );
 
+/// Resolves the lesson currently being played from the town map, so screens
+/// can read curriculum-driven flags (checkpoint, capstone) for it. Returns
+/// null before the town map has loaded.
+final activeLessonProvider = Provider<Lesson?>((ref) {
+  final lessonId = ref.watch(
+    gameStateProvider.select((state) => state.activeLessonId),
+  );
+  if (lessonId == null) return null;
+  final lessons = ref.watch(townMapProvider).valueOrNull ?? const <Lesson>[];
+  for (final lesson in lessons) {
+    if (lesson.id == lessonId) return lesson;
+  }
+  return null;
+});
+
 /// Provides the town map data (all lessons with availability status).
 final townMapProvider = FutureProvider<List<Lesson>>((ref) async {
   final session = ref.watch(

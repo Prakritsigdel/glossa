@@ -74,17 +74,21 @@ Exercise _exerciseFromJson(Map<String, dynamic> source, String lessonId) {
     final pairs = source['pairs'] as List;
     for (final pair in pairs) {
       final pairMap = pair as Map<String, dynamic>;
-      options.add(AnswerOption(
-        id: '$id-D-${pairMap['word_id']}',
-        text: pairMap['newari'] as String,
-        isDevanagari: true,
-        romanization: pairMap['roman'] as String?,
-      ));
-      options.add(AnswerOption(
-        id: '$id-E-${pairMap['word_id']}',
-        text: pairMap['english'] as String,
-        isDevanagari: false,
-      ));
+      options.add(
+        AnswerOption(
+          id: '$id-D-${pairMap['word_id']}',
+          text: pairMap['newari'] as String,
+          isDevanagari: true,
+          romanization: pairMap['roman'] as String?,
+        ),
+      );
+      options.add(
+        AnswerOption(
+          id: '$id-E-${pairMap['word_id']}',
+          text: pairMap['english'] as String,
+          isDevanagari: false,
+        ),
+      );
     }
   } else if (typeString == 'pictureToWord' || typeString == 'wordToPicture') {
     final opts = (source['options'] as List?) ?? const [];
@@ -92,26 +96,30 @@ Exercise _exerciseFromJson(Map<String, dynamic> source, String lessonId) {
       final opt = opts[i] as Map<String, dynamic>;
       final optText = opt['text'] as String?;
       final optionNum = i + 1;
-      options.add(AnswerOption(
-        id: '$id-O$optionNum',
-        text: optText ?? opt['image_key'] as String? ?? 'Option $optionNum',
-        isDevanagari: true,
-        romanization: opt['roman'] as String?,
-        imageKey: opt['image_key'] as String?,
-      ));
+      options.add(
+        AnswerOption(
+          id: '$id-O$optionNum',
+          text: optText ?? opt['image_key'] as String? ?? 'Option $optionNum',
+          isDevanagari: true,
+          romanization: opt['roman'] as String?,
+          imageKey: opt['image_key'] as String?,
+        ),
+      );
     }
   } else {
     final opts = source['options'] as List;
     for (var i = 0; i < opts.length; i++) {
       final opt = opts[i] as Map<String, dynamic>;
       final optionNum = i + 1;
-      options.add(AnswerOption(
-        id: '$id-O$optionNum',
-        text: opt['text'] as String,
-        isDevanagari: opt['roman'] != null,
-        romanization: opt['roman'] as String?,
-        imageKey: opt['image_key'] as String?,
-      ));
+      options.add(
+        AnswerOption(
+          id: '$id-O$optionNum',
+          text: opt['text'] as String,
+          isDevanagari: opt['roman'] != null,
+          romanization: opt['roman'] as String?,
+          imageKey: opt['image_key'] as String?,
+        ),
+      );
     }
   }
 
@@ -128,127 +136,169 @@ Exercise _exerciseFromJson(Map<String, dynamic> source, String lessonId) {
   );
 }
 
-List<Map<String, dynamic>> _loadCurriculumLessonsSync() {
+Map<String, dynamic> _loadCurriculumSync() {
   final file = File('newari_lessons_content.json');
   final content = file.readAsStringSync(encoding: utf8);
-  final data = jsonDecode(content) as Map<String, dynamic>;
-  return List<Map<String, dynamic>>.from(data['lessons'] as List);
+  return jsonDecode(content) as Map<String, dynamic>;
 }
 
-final List<Map<String, dynamic>> _lessons = _loadCurriculumLessonsSync();
+final Map<String, dynamic> _curriculum = _loadCurriculumSync();
+
+final List<Map<String, dynamic>> _lessons = List<Map<String, dynamic>>.from(
+  _curriculum['lessons'] as List,
+);
+
+final int _totalExercises = _lessons.fold<int>(
+  0,
+  (sum, lesson) => sum + (lesson['exercises'] as List).length,
+);
 
 void main() {
-  group('Stage 8.2.6 — Full curriculum widget coverage (all 162 exercises)', () {
+  group('Stage 8.2.6 — Full curriculum widget coverage '
+      '(all $_totalExercises exercises)', () {
     test('curriculum loads with expected totals', () {
-      expect(_lessons, hasLength(15));
-      var totalExercises = 0;
+      expect(_lessons, isNotEmpty);
+
+      // The JSON is the source of truth: exercise counts, XP totals and
+      // unique ids must stay internally consistent, not match a fixed
+      // lesson count.
+      final exerciseIds = <String>{};
       for (final lesson in _lessons) {
-        totalExercises += (lesson['exercises'] as List).length;
+        final exercises = List<Map<String, dynamic>>.from(
+          lesson['exercises'] as List,
+        );
+        expect(
+          exercises,
+          hasLength(lesson['exercise_count']),
+          reason: "${lesson['id']} exercise_count must match its content",
+        );
+        exerciseIds.addAll(
+          exercises.map((exercise) => exercise['id'] as String),
+        );
       }
-      expect(totalExercises, 162);
+      expect(
+        exerciseIds.length,
+        _totalExercises,
+        reason: 'exercise ids must be unique across the curriculum',
+      );
+
+      final declaredTotals =
+          (_curriculum['progression'] as Map<String, dynamic>)['totals']
+              as Map<String, dynamic>;
+      expect(
+        _totalExercises,
+        declaredTotals['exercises'],
+        reason: 'exercise total must match progression.totals.exercises',
+      );
     });
 
     for (final lesson in _lessons) {
       final lessonId = lesson['id'] as String;
-      final exercises = List<Map<String, dynamic>>.from(lesson['exercises'] as List);
+      final exercises = List<Map<String, dynamic>>.from(
+        lesson['exercises'] as List,
+      );
 
       for (final exerciseSource in exercises) {
         final exerciseId = exerciseSource['id'] as String;
         final typeString = exerciseSource['type'] as String;
 
-        testWidgets(
-          '$lessonId $exerciseId ($typeString) renders and interacts',
-          (tester) async {
-            final exercise = _exerciseFromJson(exerciseSource, lessonId);
+        testWidgets('$lessonId $exerciseId ($typeString) renders and interacts', (
+          tester,
+        ) async {
+          final exercise = _exerciseFromJson(exerciseSource, lessonId);
 
-            // 1. Payload deserialization: Exercise object created correctly
-            expect(exercise.id, exerciseId);
-            expect(exercise.options.isNotEmpty, isTrue);
-            expect(exercise.instruction.isNotEmpty, isTrue);
+          // 1. Payload deserialization: Exercise object created correctly
+          expect(exercise.id, exerciseId);
+          expect(exercise.options.isNotEmpty, isTrue);
+          expect(exercise.instruction.isNotEmpty, isTrue);
 
-            // 2. Unique option IDs
-            final optionIds = exercise.options.map((o) => o.id).toList();
-            expect(optionIds.toSet().length, optionIds.length);
+          // 2. Unique option IDs
+          final optionIds = exercise.options.map((o) => o.id).toList();
+          expect(optionIds.toSet().length, optionIds.length);
 
-            // 3. Valid illustration references for illustration-based types
-            if (typeString == 'pictureToWord') {
-              expect(
-                SimpleIllustration.supports(exercise.imageKey),
-                isTrue,
-                reason: '$exerciseId illustration key ${exercise.imageKey} not supported',
-              );
-            } else if (typeString == 'wordToPicture') {
-              for (final option in exercise.options) {
-                if (option.imageKey != null) {
-                  expect(
-                    SimpleIllustration.supports(option.imageKey!),
-                    isTrue,
-                    reason: '$exerciseId option ${option.id} illustration ${option.imageKey} not supported',
-                  );
-                }
+          // 3. Valid illustration references for illustration-based types
+          if (typeString == 'pictureToWord') {
+            expect(
+              SimpleIllustration.supports(exercise.imageKey),
+              isTrue,
+              reason:
+                  '$exerciseId illustration key ${exercise.imageKey} not supported',
+            );
+          } else if (typeString == 'wordToPicture') {
+            for (final option in exercise.options) {
+              if (option.imageKey != null) {
+                expect(
+                  SimpleIllustration.supports(option.imageKey!),
+                  isTrue,
+                  reason:
+                      '$exerciseId option ${option.id} illustration ${option.imageKey} not supported',
+                );
               }
             }
+          }
 
-            // 4. Match words: balanced Devanagari/English options
-            if (typeString == 'matchWords') {
-              final devCount = exercise.options.where((o) => o.isDevanagari).length;
-              final engCount = exercise.options.length - devCount;
-              expect(devCount, engCount);
-              expect(devCount, greaterThan(0));
-            }
+          // 4. Match words: balanced Devanagari/English options
+          if (typeString == 'matchWords') {
+            final devCount = exercise.options
+                .where((o) => o.isDevanagari)
+                .length;
+            final engCount = exercise.options.length - devCount;
+            expect(devCount, engCount);
+            expect(devCount, greaterThan(0));
+          }
 
-            final container = ProviderContainer(
-              overrides: [backendApiProvider.overrideWithValue(_OfflineApi())],
-            );
-            addTearDown(container.dispose);
-            container.read(gameStateProvider.notifier).state = container
-                .read(gameStateProvider)
-                .copyWith(
-              activeLessonId: lessonId,
-              exercises: [exercise],
-            );
+          final container = ProviderContainer(
+            overrides: [backendApiProvider.overrideWithValue(_OfflineApi())],
+          );
+          addTearDown(container.dispose);
+          container.read(gameStateProvider.notifier).state = container
+              .read(gameStateProvider)
+              .copyWith(activeLessonId: lessonId, exercises: [exercise]);
 
-            await tester.binding.setSurfaceSize(const Size(360, 720));
-            addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.binding.setSurfaceSize(const Size(360, 720));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
 
-            await tester.pumpWidget(
-              UncontrolledProviderScope(
-                container: container,
-                child: const MaterialApp(home: LessonRunnerScreen()),
-              ),
-            );
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const MaterialApp(home: LessonRunnerScreen()),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // 5. No runtime exceptions
+          expect(tester.takeException(), isNull);
+
+          // 6. Exercise renders with its type-specific instruction label
+          final expectedLabel = _defaultInstruction(typeString);
+          expect(find.text(expectedLabel), findsOneWidget);
+
+          // 7. Answer options are findable and tappable
+          if (exercise.options.isNotEmpty) {
+            final firstOption = exercise.options.first;
+            await tester.ensureVisible(find.text(firstOption.text));
+            await tester.tap(find.text(firstOption.text).first);
             await tester.pumpAndSettle();
-
-            // 5. No runtime exceptions
             expect(tester.takeException(), isNull);
+          }
 
-            // 6. Exercise renders with its type-specific instruction label
-            final expectedLabel = _defaultInstruction(typeString);
-            expect(find.text(expectedLabel), findsOneWidget);
-
-            // 7. Answer options are findable and tappable
-            if (exercise.options.isNotEmpty) {
-              final firstOption = exercise.options.first;
-              await tester.ensureVisible(find.text(firstOption.text));
-              await tester.tap(find.text(firstOption.text).first);
+          // 8. Matching: verify pair selection works
+          if (typeString == 'matchWords' && exercise.options.length >= 2) {
+            final devOptions = exercise.options
+                .where((o) => o.isDevanagari)
+                .toList();
+            final engOptions = exercise.options
+                .where((o) => !o.isDevanagari)
+                .toList();
+            if (devOptions.isNotEmpty && engOptions.isNotEmpty) {
+              await tester.tap(find.text(devOptions.first.text).first);
+              await tester.pump();
+              await tester.tap(find.text(engOptions.first.text).first);
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);
             }
-
-            // 8. Matching: verify pair selection works
-            if (typeString == 'matchWords' && exercise.options.length >= 2) {
-              final devOptions = exercise.options.where((o) => o.isDevanagari).toList();
-              final engOptions = exercise.options.where((o) => !o.isDevanagari).toList();
-              if (devOptions.isNotEmpty && engOptions.isNotEmpty) {
-                await tester.tap(find.text(devOptions.first.text).first);
-                await tester.pump();
-                await tester.tap(find.text(engOptions.first.text).first);
-                await tester.pumpAndSettle();
-                expect(tester.takeException(), isNull);
-              }
-            }
-          },
-        );
+          }
+        });
       }
     }
   });
