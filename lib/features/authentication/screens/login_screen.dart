@@ -226,26 +226,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     }
                   },
                 ),
-                const SizedBox(height: Spacing.lg),
-                Center(child: Text('or', style: GlossaTypography.bodyMedium)),
-                const SizedBox(height: Spacing.lg),
-                GlossaButton(
-                  label: 'Link with Google',
-                  loadingLabel: 'Connecting to Google...',
-                  style: GlossaButtonStyle.secondary,
-                  onPressed: () async {
-                    await Future.delayed(const Duration(milliseconds: 600));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Google login will be available with Firebase integration.',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                ),
+                // const SizedBox(height: Spacing.lg),
+                // Center(child: Text('or', style: GlossaTypography.bodyMedium)),
+                // const SizedBox(height: Spacing.lg),
+                // GlossaButton(
+                //   label: 'Link with Google',
+                //   loadingLabel: 'Connecting to Google...',
+                //   style: GlossaButtonStyle.secondary,
+                //   onPressed: () async {
+                //     await Future.delayed(const Duration(milliseconds: 600));
+                //     if (context.mounted) {
+                //       ScaffoldMessenger.of(context).showSnackBar(
+                //         const SnackBar(
+                //           content: Text(
+                //             'Google login will be available with Firebase integration.',
+                //           ),
+                //         ),
+                //       );
+                //     }
+                //   },
+                // ),
                 const SizedBox(height: Spacing.xxl),
                 Center(
                   child: GestureDetector(

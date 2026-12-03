@@ -47,7 +47,7 @@ void main() {
     tester,
   ) async {
     final api = _WelcomeApi();
-    appRouter.go(AppRoutes.landing);
+    appRouter.go(AppRoutes.splash);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [backendApiProvider.overrideWithValue(api)],

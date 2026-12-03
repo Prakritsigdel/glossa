@@ -135,7 +135,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: Spacing.lg),
                     GlossaButton(
-                      label: 'Continue (load save)',
+                      label: 'Continue Game',
                       style: GlossaButtonStyle.secondary,
                       onPressed: () => context.go(AppRoutes.login),
                     ),
@@ -144,7 +144,6 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const GreekKeyBorder(),
           ],
         ),
       ),

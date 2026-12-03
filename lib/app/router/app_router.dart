@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/motion/page_transitions.dart';
 import '../../core/widgets/not_found_screen.dart';
-import '../../features/onboarding/screens/landing_screen.dart';
 import '../../features/onboarding/screens/splash_screen.dart';
 import '../../features/onboarding/screens/welcome_screen.dart';
 import '../../features/authentication/screens/signup_screen.dart';
@@ -21,7 +20,6 @@ import '../shell/main_shell_screen.dart';
 
 /// Route path constants.
 abstract final class AppRoutes {
-  static const String landing = '/';
   static const String splash = '/splash';
   static const String welcome = '/welcome';
   static const String signup = '/signup';
@@ -43,13 +41,13 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
 
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
-  initialLocation: AppRoutes.landing,
+  initialLocation: AppRoutes.splash,
   errorBuilder: (context, state) => NotFoundScreen(uri: state.uri.toString()),
   routes: [
     // ─── Onboarding & Entry Flow ──────────────────────
     GoRoute(
-      path: AppRoutes.landing,
-      builder: (context, state) => const LandingScreen(),
+      path: '/',
+      redirect: (context, state) => AppRoutes.splash,
     ),
     GoRoute(
       path: AppRoutes.splash,
