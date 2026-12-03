@@ -404,6 +404,11 @@ void main() {
                 const Scaffold(body: Text('Battle loading route')),
           ),
           GoRoute(
+            path: '/town-loading',
+            builder: (_, _) =>
+                const Scaffold(body: Text('Town loading route')),
+          ),
+          GoRoute(
             path: '/town',
             builder: (_, _) => const Scaffold(body: Text('Town route')),
           ),
@@ -423,7 +428,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.text('Town route'), findsOneWidget);
+      expect(find.text('Town loading route'), findsOneWidget);
       expect(container.read(gameStateProvider).activeLessonId, isNull);
       expect(container.read(gameStateProvider).answers, isEmpty);
     },
