@@ -299,8 +299,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
+    expect(find.text('Meeting Someone'), findsNothing);
+    await tester.tap(find.byKey(const Key('lesson-node-en_new_u1_l2')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
     expect(find.text('Meeting Someone'), findsOneWidget);
-    await tester.tap(find.text('Go!'));
+    await tester.tap(find.text('Begin battle'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
