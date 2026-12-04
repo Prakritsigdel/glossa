@@ -15,6 +15,7 @@ import '../../features/town/screens/town_screen.dart';
 import '../../features/lessons/screens/battle_loading_screen.dart';
 import '../../features/lessons/screens/lesson_runner_screen.dart';
 import '../../features/progression/screens/level_up_screen.dart';
+import '../../features/progression/screens/hero_upgrade_screen.dart';
 import '../../features/leaderboard/screens/leaderboard_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/inventory_screen.dart';
@@ -33,6 +34,7 @@ abstract final class AppRoutes {
   static const String battleLoading = '/battle-loading';
   static const String lessonRunner = '/lesson/runner';
   static const String levelUp = '/level-up';
+  static const String heroUpgrade = '/hero-upgrade';
   static const String leaderboard = '/leaderboard';
   static const String profile = '/profile';
   static const String inventory = '/inventory';
@@ -188,6 +190,15 @@ final GoRouter appRouter = GoRouter(
         context: context,
         state: state,
         child: const LevelUpScreen(),
+      ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.heroUpgrade,
+      pageBuilder: (context, state) => celebrationTransitionPage(
+        context: context,
+        state: state,
+        child: const HeroUpgradeScreen(),
       ),
     ),
   ],
