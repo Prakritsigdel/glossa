@@ -238,7 +238,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               email: _emailController.text.trim(),
                               password: _codeController.text,
                             );
-                        if (context.mounted) context.go(AppRoutes.town);
+                        if (context.mounted) {
+                          final state = ref.read(gameStateProvider);
+                          context.go(
+                            destinationForAuthenticatedUser(state.user),
+                          );
+                        }
                       } catch (error) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(

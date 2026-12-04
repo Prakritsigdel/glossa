@@ -289,69 +289,81 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         child: Column(
                           children: [
-                            ListTile(
-                              leading: const Icon(
-                                Icons.inventory_2_outlined,
-                                color: GlossaColors.blueNavy,
+                            // Each row gets its own Material so the ink
+                            // splash is not hidden by the card's background.
+                            Material(
+                              type: MaterialType.transparency,
+                              child: ListTile(
+                                leading: const Icon(
+                                  Icons.inventory_2_outlined,
+                                  color: GlossaColors.blueNavy,
+                                ),
+                                title: Text(
+                                  'Check your inventory',
+                                  style: GlossaTypography.labelMedium,
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right_rounded,
+                                ),
+                                onTap: () => context.push(AppRoutes.inventory),
                               ),
-                              title: Text(
-                                'Check your inventory',
-                                style: GlossaTypography.labelMedium,
-                              ),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () => context.push(AppRoutes.inventory),
                             ),
                             const Divider(height: 1, thickness: 1),
-                            ListTile(
-                              leading: const Icon(
-                                Icons.logout_rounded,
-                                color: GlossaColors.redAction,
-                              ),
-                              title: Text(
-                                _isLoggingOut ? 'Logging out...' : 'Log Out',
-                                style: GlossaTypography.labelMedium.copyWith(
+                            Material(
+                              type: MaterialType.transparency,
+                              child: ListTile(
+                                leading: const Icon(
+                                  Icons.logout_rounded,
                                   color: GlossaColors.redAction,
                                 ),
-                              ),
-                              trailing: _isLoggingOut
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: GlossaColors.redAction,
-                                      ),
-                                    )
-                                  : const Icon(Icons.chevron_right_rounded),
-                              onTap: _isLoggingOut
-                                  ? null
-                                  : () async {
-                                      setState(() => _isLoggingOut = true);
-                                      try {
-                                        await ref
-                                            .read(gameStateProvider.notifier)
-                                            .logOut();
-                                        if (context.mounted) {
-                                          context.go(AppRoutes.welcome);
-                                        }
-                                      } catch (error) {
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'Could not clear this device session: $error',
+                                title: Text(
+                                  _isLoggingOut ? 'Logging out...' : 'Log Out',
+                                  style: GlossaTypography.labelMedium.copyWith(
+                                    color: GlossaColors.redAction,
+                                  ),
+                                ),
+                                trailing: _isLoggingOut
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: GlossaColors.redAction,
+                                        ),
+                                      )
+                                    : const Icon(Icons.chevron_right_rounded),
+                                onTap: _isLoggingOut
+                                    ? null
+                                    : () async {
+                                        setState(() => _isLoggingOut = true);
+                                        try {
+                                          await ref
+                                              .read(gameStateProvider.notifier)
+                                              .logOut();
+                                          if (context.mounted) {
+                                            context.go(AppRoutes.welcome);
+                                          }
+                                        } catch (error) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Could not clear this device session: $error',
+                                                ),
                                               ),
-                                            ),
-                                          );
+                                            );
+                                          }
+                                        } finally {
+                                          if (mounted) {
+                                            setState(
+                                              () => _isLoggingOut = false,
+                                            );
+                                          }
                                         }
-                                      } finally {
-                                        if (mounted) {
-                                          setState(() => _isLoggingOut = false);
-                                        }
-                                      }
-                                    },
+                                      },
+                              ),
                             ),
                           ],
                         ),

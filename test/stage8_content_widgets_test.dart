@@ -382,7 +382,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Reviewing mistakes'), findsOneWidget);
+    expect(find.textContaining('Review 1 of 1'), findsOneWidget);
     expect(find.text('Fill in the blank'), findsOneWidget);
     await tester.ensureVisible(find.text('Yes'));
     await tester.tap(find.text('Yes'));
@@ -640,7 +640,7 @@ void main() {
 
       expect(api.answerCalls, hasLength(8));
       expect(
-        find.text('All pairs matched. Matching mistakes: 2.'),
+        find.text('All pairs matched with 2 mistakes.'),
         findsOneWidget,
       );
       expect(api.answerCalls.first['submission_id'], isA<String>());

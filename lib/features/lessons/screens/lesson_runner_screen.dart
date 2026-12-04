@@ -8,16 +8,26 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
+import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
-import 'package:glossa_app/core/widgets/hero_avatar.dart';
-import 'package:glossa_app/core/widgets/progress_bar.dart';
 import 'package:glossa_app/core/widgets/simple_illustration.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
 String _createSubmissionId() =>
     '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
+
+/// Splits answer options into rows of at most [size] cards so every row can
+/// render balanced, evenly sized cards.
+List<List<T>> _partitionRows<T>(List<T> items, int size) {
+  final rows = <List<T>>[];
+  for (var index = 0; index < items.length; index += size) {
+    rows.add(items.sublist(index, (index + size).clamp(0, items.length)));
+  }
+  return rows;
+}
 
 class MatchWordsShuffleResult {
   const MatchWordsShuffleResult({
@@ -180,6 +190,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   @override
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
+    final lesson = ref.watch(activeLessonProvider);
     if (gs.exercises.isEmpty) {
       return Scaffold(
         backgroundColor: GlossaColors.creamBackground,
@@ -256,63 +267,33 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: Spacing.md),
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: _showLeaveDialog,
-                      child: const Icon(
-                        Icons.close_rounded,
-                        color: GlossaColors.blueNavy,
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(width: Spacing.sm),
-                    Expanded(
-                      child: LessonProgressBar(progress: exerciseProgress),
-                    ),
-                    const SizedBox(width: Spacing.sm),
-                    _XpPill(xp: earnedSoFar),
-                    const SizedBox(width: Spacing.sm),
-                    HeroAvatar(
-                      heroIndex: gs.user.heroIndex,
-                      level: gs.user.level,
-                      size: 40,
-                      animateIdle: true,
-                    ),
-                  ],
+                const SizedBox(height: Spacing.sm),
+                LessonTopBar(
+                  progress: exerciseProgress,
+                  earnedXp: earnedSoFar,
+                  onLeave: _showLeaveDialog,
                 ),
                 const SizedBox(height: Spacing.sm),
-                Text(progressLabel, style: GlossaTypography.bodySmall),
-                if (gs.isReviewingMistakes) ...[
-                  const SizedBox(height: Spacing.xs),
-                  Text(
-                    'Reviewing mistakes',
-                    style: GlossaTypography.headlineSmall.copyWith(
-                      color: GlossaColors.redAction,
-                    ),
+                LessonBattleArena(
+                  heroIndex: gs.user.heroIndex,
+                  heroLevel: gs.user.level,
+                  enemy: LessonEnemy.forLesson(
+                    gs.activeLessonId,
+                    isCheckpoint: lesson?.isCheckpoint ?? false,
+                    isCapstone: lesson?.isCapstone ?? false,
                   ),
-                ],
-                const SizedBox(height: Spacing.md),
+                  totalExercises: gs.exercises.length,
+                  correctAnswers: gs.answers.values
+                      .where((answer) => answer['correct'] == true)
+                      .length,
+                  statusLabel: progressLabel,
+                  reviewingMistakes: gs.isReviewingMistakes,
+                ),
+                const SizedBox(height: Spacing.xs),
                 Expanded(
                   child: _completing || _advancing || gs.needsCompletion
                       ? const Center(child: CircularProgressIndicator())
-                      : Column(
-                          children: [
-                            if (LessonEnemy.forLesson(gs.activeLessonId)
-                                case final enemy?)
-                              LessonEnemyStatus(
-                                enemy: enemy,
-                                totalExercises: gs.exercises.length,
-                                correctAnswers: gs.answers.values
-                                    .where(
-                                      (answer) => answer['correct'] == true,
-                                    )
-                                    .length,
-                              ),
-                            Expanded(child: _buildExercise(exercise, gs)),
-                          ],
-                        ),
+                      : _buildExercise(exercise, gs),
                 ),
               ],
             ),
@@ -462,23 +443,6 @@ class _ExerciseUnavailable extends ConsumerWidget {
   );
 }
 
-class _XpPill extends StatelessWidget {
-  const _XpPill({required this.xp});
-
-  final int xp;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: GlossaColors.yellowPrimary,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: GlossaColors.blueNavy, width: 1.5),
-    ),
-    child: Text('+$xp XP', style: GlossaTypography.labelSmall),
-  );
-}
-
 class _ChoiceExercise extends ConsumerStatefulWidget {
   const _ChoiceExercise({
     super.key,
@@ -545,9 +509,8 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
       }
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: Spacing.xl),
-      child: Column(
+    return LessonExerciseScaffold(
+      content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -567,70 +530,96 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
             )
           else
             _PicturePrompt(imageKey: exercise.imageKey),
-          const SizedBox(height: Spacing.lg),
+          const SizedBox(height: Spacing.md),
           if (widget.fillBlank)
             Text('Choose an answer', style: GlossaTypography.headlineSmall),
           if (widget.fillBlank) const SizedBox(height: Spacing.sm),
-          Wrap(
-            spacing: Spacing.sm,
-            runSpacing: Spacing.sm,
-            children: exercise.options.map((option) {
-              final isSelected = option.id == _selectedId;
-              return _AnswerChip(
-                option: option,
-                selected: isSelected,
-                ghost: widget.fillBlank && isSelected,
-                disabled: _checking || _result != null || _error != null,
-                correct:
-                    (_result?['correct'] == true && isSelected) ||
-                    _result?['correct_option_id'] == option.id,
-                wrong: _result?['correct'] == false && isSelected,
-                onTap: () =>
-                    setState(() => _selectedId = isSelected ? null : option.id),
+          // Balanced, evenly sized answer cards: equal width and height per
+          // row, wrapping to more rows on narrow screens.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 560 ? 3 : 2;
+              final rows = _partitionRows(exercise.options, columns);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final row in rows)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Spacing.sm),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final option in row)
+                              Expanded(
+                                child: LessonAnswerCard(
+                                  option: option,
+                                  selected: option.id == _selectedId,
+                                  ghost:
+                                      widget.fillBlank &&
+                                      option.id == _selectedId,
+                                  disabled:
+                                      _checking ||
+                                      _result != null ||
+                                      _error != null,
+                                  correct:
+                                      (_result?['correct'] == true &&
+                                          option.id == _selectedId) ||
+                                      _result?['correct_option_id'] ==
+                                          option.id,
+                                  wrong:
+                                      _result?['correct'] == false &&
+                                      option.id == _selectedId,
+                                  onTap: () => setState(
+                                    () => _selectedId = option.id == _selectedId
+                                        ? null
+                                        : option.id,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               );
-            }).toList(),
+            },
           ),
-          const SizedBox(height: Spacing.lg),
-          if (_result == null) ...[
-            if (_error != null) ...[
-              Text(_error!, style: GlossaTypography.bodySmall),
-              const SizedBox(height: Spacing.sm),
-            ],
-            GlossaButton(
+        ],
+      ),
+      actionError: _result == null ? _error : null,
+      feedback: _result == null
+          ? null
+          : LessonFeedbackBanner(
+              correct: _result!['correct'] as bool,
+              answer: _result!['correct_answer'] as Map<String, dynamic>?,
+            ),
+      actionButton: _result == null
+          ? GlossaButton(
               label: _error == null
                   ? (widget.fillBlank ? 'Check' : 'Check answer')
                   : 'Retry check',
               loadingLabel: 'Checking...',
+              isLoading: _checking,
               style: GlossaButtonStyle.primary,
               onPressed: _selectedId != null && !_checking ? _check : null,
-            ),
-          ] else ...[
-            _AnswerFeedback(
-              correct: _result!['correct'] as bool,
-              answer: _result!['correct_answer'] as Map<String, dynamic>?,
-            ),
-            const SizedBox(height: Spacing.md),
-            if (widget.review && _result!['correct'] != true)
-              GlossaButton(
-                label: 'Try Again',
-                style: GlossaButtonStyle.dark,
-                onPressed: () => setState(() {
-                  _selectedId = null;
-                  _submissionId = null;
-                  _result = null;
-                  _error = null;
-                }),
-              )
-            else
-              GlossaButton(
-                label: 'Continue',
-                style: GlossaButtonStyle.dark,
-                onPressed: widget.onContinue,
-              ),
-          ],
-          const SizedBox(height: Spacing.xl),
-        ],
-      ),
+            )
+          : (widget.review && _result!['correct'] != true
+                ? GlossaButton(
+                    label: 'Try Again',
+                    style: GlossaButtonStyle.dark,
+                    onPressed: () => setState(() {
+                      _selectedId = null;
+                      _submissionId = null;
+                      _result = null;
+                      _error = null;
+                    }),
+                  )
+                : GlossaButton(
+                    label: 'Continue',
+                    style: GlossaButtonStyle.dark,
+                    onPressed: widget.onContinue,
+                  )),
     );
   }
 }
@@ -656,7 +645,7 @@ class _FillBlankPrompt extends StatelessWidget {
       final imageKey = tile['image_key'] as String?;
       final isRecognition = exercise.variant == 'recognition';
       final tileCard = Container(
-        constraints: const BoxConstraints(minHeight: 100),
+        constraints: const BoxConstraints(minHeight: 84),
         padding: const EdgeInsets.all(Spacing.md),
         decoration: BoxDecoration(
           color: GlossaColors.white,
@@ -804,81 +793,6 @@ class _PicturePrompt extends StatelessWidget {
   );
 }
 
-class _AnswerChip extends StatelessWidget {
-  const _AnswerChip({
-    required this.option,
-    required this.selected,
-    required this.ghost,
-    required this.disabled,
-    required this.correct,
-    required this.wrong,
-    required this.onTap,
-  });
-
-  final AnswerOption option;
-  final bool selected;
-  final bool ghost;
-  final bool disabled;
-  final bool correct;
-  final bool wrong;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = correct
-        ? GlossaColors.successGreen
-        : wrong
-        ? GlossaColors.redAction
-        : GlossaColors.blueNavy;
-    return GestureDetector(
-      onTap: disabled || ghost ? null : onTap,
-      child: Opacity(
-        opacity: ghost ? 0.35 : 1,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? GlossaColors.yellowPrimary : GlossaColors.white,
-            borderRadius: BorderRadius.circular(Spacing.cardRadius),
-            border: Border.all(color: color, width: 2),
-            boxShadow: const [GlossaColors.hardCardShadow],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (SimpleIllustration.supports(option.imageKey))
-                SimpleIllustration(imageKey: option.imageKey!, size: 56)
-              else
-                Text(
-                  option.text,
-                  textAlign: TextAlign.center,
-                  softWrap: true,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: option.isDevanagari
-                      ? GlossaTypography.devanagariSmall
-                      : GlossaTypography.labelMedium,
-                ),
-              if (option.isDevanagari &&
-                  option.romanization != null &&
-                  !SimpleIllustration.supports(option.imageKey))
-                Text(
-                  option.romanization!,
-                  textAlign: TextAlign.center,
-                  softWrap: true,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GlossaTypography.bodySmall.copyWith(
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _MatchWordsExercise extends ConsumerStatefulWidget {
   const _MatchWordsExercise({
     super.key,
@@ -1019,90 +933,100 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.only(bottom: Spacing.xl),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Match the words', style: GlossaTypography.headlineLarge),
-        const SizedBox(height: Spacing.sm),
-        Text(
-          '${_matched.length ~/ 2} / ${_newari.length} matched',
-          style: GlossaTypography.bodySmall,
-        ),
-        const SizedBox(height: Spacing.lg),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                children: _newari.map((option) {
-                  final matched = _matched.contains(option.id);
-                  return _MatchCard(
-                    option: option,
-                    matched: matched,
-                    selected: _selectedNewari == option.id,
-                    wrong: _wrongPair && _selectedNewari == option.id,
-                    disabled:
-                        _checking ||
-                        _feedback != null ||
-                        _error != null ||
-                        _wrongPair,
-                    onTap: () => _selectNewari(option.id),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(width: Spacing.md),
-            Expanded(
-              child: Column(
-                children: _english.map((option) {
-                  return _MatchCard(
-                    option: option,
-                    matched: _matched.contains(option.id),
-                    selected: _selectedEnglish == option.id,
-                    wrong: _wrongPair && _selectedEnglish == option.id,
-                    disabled:
-                        _checking ||
-                        _feedback != null ||
-                        _error != null ||
-                        _wrongPair,
-                    onTap: () => _selectEnglish(option.id),
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
-        if (_checking)
-          const Center(child: CircularProgressIndicator())
-        else if (_error != null) ...[
-          const SizedBox(height: Spacing.md),
-          Text(_error!, style: GlossaTypography.bodySmall),
+  Widget build(BuildContext context) {
+    final mistakes = _feedback == null
+        ? 0
+        : (_feedback!['mistake_count'] as num?)?.toInt() ?? 0;
+    return LessonExerciseScaffold(
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Match the words', style: GlossaTypography.headlineLarge),
           const SizedBox(height: Spacing.sm),
-          GlossaButton(
-            label: 'Retry pair',
-            style: GlossaButtonStyle.primary,
-            onPressed: _submissionId == null ? null : _checkPair,
-          ),
-        ] else if (_feedback != null) ...[
-          const SizedBox(height: Spacing.md),
           Text(
-            'All pairs matched. Matching mistakes: '
-            '${_feedback!['mistake_count'] ?? 0}.',
-            style: GlossaTypography.bodyMedium,
+            '${_matched.length ~/ 2} / ${_newari.length} matched',
+            style: GlossaTypography.bodySmall,
           ),
-          const SizedBox(height: Spacing.md),
-          GlossaButton(
-            label: 'Continue',
-            style: GlossaButtonStyle.dark,
-            onPressed: widget.onContinue,
+          const SizedBox(height: Spacing.lg),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  children: _newari.map((option) {
+                    final matched = _matched.contains(option.id);
+                    return _MatchCard(
+                      option: option,
+                      matched: matched,
+                      selected: _selectedNewari == option.id,
+                      wrong: _wrongPair && _selectedNewari == option.id,
+                      disabled:
+                          _checking ||
+                          _feedback != null ||
+                          _error != null ||
+                          _wrongPair,
+                      onTap: () => _selectNewari(option.id),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(width: Spacing.md),
+              Expanded(
+                child: Column(
+                  children: _english.map((option) {
+                    return _MatchCard(
+                      option: option,
+                      matched: _matched.contains(option.id),
+                      selected: _selectedEnglish == option.id,
+                      wrong: _wrongPair && _selectedEnglish == option.id,
+                      disabled:
+                          _checking ||
+                          _feedback != null ||
+                          _error != null ||
+                          _wrongPair,
+                      onTap: () => _selectEnglish(option.id),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
           ),
+          if (_checking)
+            const Padding(
+              padding: EdgeInsets.all(Spacing.sm),
+              child: Center(child: CircularProgressIndicator()),
+            ),
         ],
-        const SizedBox(height: Spacing.xl),
-      ],
-    ),
-  );
+      ),
+      actionError: _error,
+      feedback: _feedback == null
+          ? null
+          : LessonFeedbackBanner(
+              correct: mistakes == 0,
+              title: mistakes == 0
+                  ? 'All pairs matched!'
+                  : 'All pairs matched with $mistakes '
+                        'mistake${mistakes == 1 ? '' : 's'}.',
+              mistakeNote: mistakes == 0
+                  ? null
+                  : 'The tricky pairs are highlighted in green — they may '
+                        'come back in review.',
+            ),
+      actionButton: _error != null
+          ? GlossaButton(
+              label: 'Retry pair',
+              style: GlossaButtonStyle.primary,
+              onPressed: _submissionId == null ? null : _checkPair,
+            )
+          : _feedback != null
+          ? GlossaButton(
+              label: 'Continue',
+              style: GlossaButtonStyle.dark,
+              onPressed: widget.onContinue,
+            )
+          : null,
+    );
+  }
 }
 
 class _MatchCard extends StatelessWidget {
@@ -1128,23 +1052,27 @@ class _MatchCard extends StatelessWidget {
         ? GlossaColors.successGreen
         : wrong
         ? GlossaColors.redAction
+        : selected
+        ? GlossaColors.blueDeep
         : GlossaColors.blueNavy;
     return GestureDetector(
       onTap: disabled || matched ? null : onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: GlossaMotion.selection,
+        curve: GlossaMotion.snappy,
         width: double.infinity,
         constraints: const BoxConstraints(minHeight: 58),
         margin: const EdgeInsets.only(bottom: Spacing.sm),
         padding: const EdgeInsets.all(Spacing.sm),
         decoration: BoxDecoration(
           color: matched
-              ? const Color(0xFFDDF5E5)
+              ? GlossaColors.successGreen.withValues(alpha: 0.16)
               : selected
               ? GlossaColors.yellowPrimary
               : GlossaColors.white,
           borderRadius: BorderRadius.circular(Spacing.cardRadius),
           border: Border.all(color: border, width: 2),
-          boxShadow: const [GlossaColors.hardCardShadow],
+          boxShadow: kLessonCardShadow,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1167,6 +1095,15 @@ class _MatchCard extends StatelessWidget {
                 softWrap: true,
                 style: GlossaTypography.bodySmall.copyWith(
                   fontStyle: FontStyle.italic,
+                ),
+              ),
+            if (matched)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: GlossaColors.successGreen,
                 ),
               ),
           ],
@@ -1233,9 +1170,8 @@ class _WordToPictureExerciseState
   @override
   Widget build(BuildContext context) {
     final exercise = widget.exercise;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: Spacing.xl),
-      child: Column(
+    return LessonExerciseScaffold(
+      content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Pick the picture', style: GlossaTypography.headlineLarge),
@@ -1268,187 +1204,87 @@ class _WordToPictureExerciseState
             ),
           ),
           const SizedBox(height: Spacing.lg),
+          // Balanced, evenly sized picture cards with auto-sizing rows so
+          // nothing clips at large text scales.
           LayoutBuilder(
             builder: (context, constraints) {
-              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-              final aspectRatio = textScale >= 1.3
-                  ? 0.55
-                  : constraints.maxWidth < 360
-                  ? 0.72
-                  : 0.95;
-              return GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                crossAxisSpacing: Spacing.md,
-                mainAxisSpacing: Spacing.md,
-                childAspectRatio: aspectRatio,
-                children: exercise.options.map((option) {
-                  final selected = option.id == _selectedId;
-                  final correct =
-                      (selected && _feedback?['correct'] == true) ||
-                      _feedback?['correct_option_id'] == option.id;
-                  final wrong = selected && _feedback?['correct'] == false;
-                  final color = correct
-                      ? GlossaColors.successGreen
-                      : wrong
-                      ? GlossaColors.redAction
-                      : GlossaColors.blueNavy;
-                  return GestureDetector(
-                    onTap: _feedback != null || _checking || _error != null
-                        ? null
-                        : () => setState(
-                            () => _selectedId = selected ? null : option.id,
-                          ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? GlossaColors.yellowPrimary.withValues(alpha: 0.55)
-                            : GlossaColors.white,
-                        borderRadius: BorderRadius.circular(Spacing.cardRadius),
-                        border: Border.all(color: color, width: 2),
-                        boxShadow: const [GlossaColors.hardCardShadow],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (SimpleIllustration.supports(option.imageKey))
-                            SimpleIllustration(
-                              imageKey: option.imageKey!,
-                              size: 64,
-                            ),
-                          const SizedBox(height: Spacing.xs),
-                          Text(
-                            option.text,
-                            textAlign: TextAlign.center,
-                            softWrap: true,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: GlossaTypography.devanagariSmall,
-                          ),
-                          if (option.romanization != null)
-                            Text(
-                              option.romanization!,
-                              textAlign: TextAlign.center,
-                              softWrap: true,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GlossaTypography.bodySmall.copyWith(
-                                fontStyle: FontStyle.italic,
+              final columns = constraints.maxWidth >= 560 ? 3 : 2;
+              final rows = _partitionRows(exercise.options, columns);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final row in rows)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Spacing.sm),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final option in row)
+                              Expanded(
+                                child: LessonAnswerCard(
+                                  option: option,
+                                  selected: option.id == _selectedId,
+                                  correct:
+                                      (option.id == _selectedId &&
+                                          _feedback?['correct'] == true) ||
+                                      _feedback?['correct_option_id'] ==
+                                          option.id,
+                                  wrong:
+                                      option.id == _selectedId &&
+                                      _feedback?['correct'] == false,
+                                  disabled:
+                                      _feedback != null ||
+                                      _checking ||
+                                      _error != null,
+                                  onTap: () => setState(
+                                    () => _selectedId = option.id == _selectedId
+                                        ? null
+                                        : option.id,
+                                  ),
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  );
-                }).toList(),
+                ],
               );
             },
           ),
-          const SizedBox(height: Spacing.lg),
-          if (_feedback == null) ...[
-            if (_error != null) ...[
-              Text(_error!, style: GlossaTypography.bodySmall),
-              const SizedBox(height: Spacing.sm),
-            ],
-            GlossaButton(
-              label: _error == null ? 'Check answer' : 'Retry check',
-              loadingLabel: 'Checking...',
-              style: GlossaButtonStyle.primary,
-              onPressed: _selectedId != null && !_checking ? _check : null,
-            ),
-          ] else ...[
-            _AnswerFeedback(
+        ],
+      ),
+      actionError: _feedback == null ? _error : null,
+      feedback: _feedback == null
+          ? null
+          : LessonFeedbackBanner(
               correct: _feedback!['correct'] as bool,
               answer: _feedback!['correct_answer'] as Map<String, dynamic>?,
             ),
-            const SizedBox(height: Spacing.md),
-            if (widget.review && _feedback!['correct'] != true)
-              GlossaButton(
-                label: 'Try Again',
-                style: GlossaButtonStyle.dark,
-                onPressed: () => setState(() {
-                  _selectedId = null;
-                  _submissionId = null;
-                  _feedback = null;
-                  _error = null;
-                }),
-              )
-            else
-              GlossaButton(
-                label: 'Continue',
-                style: GlossaButtonStyle.dark,
-                onPressed: widget.onContinue,
-              ),
-          ],
-          const SizedBox(height: Spacing.xl),
-        ],
-      ),
-    );
-  }
-}
-
-class _AnswerFeedback extends StatelessWidget {
-  const _AnswerFeedback({required this.correct, required this.answer});
-
-  final bool correct;
-  final Map<String, dynamic>? answer;
-
-  @override
-  Widget build(BuildContext context) {
-    final pairs = answer?['pairs'] as List? ?? const [];
-    final imageKey = answer?['image_key'] as String?;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Spacing.md),
-      decoration: BoxDecoration(
-        color: correct
-            ? GlossaColors.successGreen.withValues(alpha: 0.2)
-            : GlossaColors.redAction.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(Spacing.cardRadius),
-        border: Border.all(
-          color: correct ? GlossaColors.successGreen : GlossaColors.redAction,
-          width: 2,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            correct ? 'Correct!' : 'The correct answer:',
-            softWrap: true,
-            style: GlossaTypography.headlineSmall,
-          ),
-          if (answer != null && pairs.isEmpty) ...[
-            const SizedBox(height: Spacing.sm),
-            if (SimpleIllustration.supports(imageKey))
-              SimpleIllustration(imageKey: imageKey!, size: 64),
-            Text(
-              answer!['newari']?.toString() ?? '',
-              softWrap: true,
-              style: GlossaTypography.devanagariMedium,
-            ),
-            if (answer!['romanization'] is String)
-              Text(
-                answer!['romanization'] as String,
-                softWrap: true,
-                style: GlossaTypography.bodySmall.copyWith(
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            Text(answer!['english']?.toString() ?? '', softWrap: true),
-          ],
-          for (final pair in pairs)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                '${pair['newari']} (${pair['romanization']}) — ${pair['english']}',
-                softWrap: true,
-                style: GlossaTypography.bodyMedium,
-              ),
-            ),
-        ],
-      ),
+      actionButton: _feedback == null
+          ? GlossaButton(
+              label: _error == null ? 'Check answer' : 'Retry check',
+              loadingLabel: 'Checking...',
+              isLoading: _checking,
+              style: GlossaButtonStyle.primary,
+              onPressed: _selectedId != null && !_checking ? _check : null,
+            )
+          : (widget.review && _feedback!['correct'] != true
+                ? GlossaButton(
+                    label: 'Try Again',
+                    style: GlossaButtonStyle.dark,
+                    onPressed: () => setState(() {
+                      _selectedId = null;
+                      _submissionId = null;
+                      _feedback = null;
+                      _error = null;
+                    }),
+                  )
+                : GlossaButton(
+                    label: 'Continue',
+                    style: GlossaButtonStyle.dark,
+                    onPressed: widget.onContinue,
+                  )),
     );
   }
 }

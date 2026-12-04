@@ -273,6 +273,15 @@ class BackendApi {
 
   // ─── Multi-language course endpoints ────────────────────────
 
+  /// Fetch the courses available to the authenticated learner.
+  Future<List<Course>> courses() async {
+    final result = await _request('GET', '/courses');
+    final rows = result['data'] as List? ?? const [];
+    return rows
+        .map((row) => Course.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<DemoUser> updateActiveCourse(String courseId) async {
     final data = await _request(
       'PUT',

@@ -40,7 +40,11 @@ from app.models import (
     Unit,
     User,
 )
+from app.curriculum_blueprint import load_curriculum
+from app.progression import hero_class, xp_to_next_level
 from app.security import create_token
+
+REPLAY_MULTIPLIER = load_curriculum()["progression"]["rules"]["replay_xp_multiplier"]
 
 if TEST_URL and database_module.engine.url != make_url(TEST_URL):
     # Another test module may have imported the application before this
@@ -508,7 +512,13 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         ]
         responses = self._submit_concurrently(runs)
         self.assertEqual([response.status_code for response in responses], [200, 200])
-        self._assert_single_reward(2, expected_xp=25)
+        # Two distinct attempts on a completed lesson: one full first-try
+        # reward plus one replay-credited reward.
+        self._assert_single_reward(
+            2,
+            expected_xp=self.lesson.xp_reward
+            + int(self.lesson.xp_reward * REPLAY_MULTIPLIER),
+        )
 
     def test_same_key_with_different_answers_is_rejected(self):
         key = uuid.uuid4().hex
@@ -660,7 +670,10 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         )
 
     def test_server_xp_level_hero_and_profile_remain_consistent(self):
-        self.user.xp = 290
+        # Land exactly on the level-3 boundary after this lesson's reward,
+        # whatever the active curriculum's per-lesson XP is.
+        target_cumulative_xp = xp_to_next_level(1) + xp_to_next_level(2)
+        self.user.xp = target_cumulative_xp - self.lesson.xp_reward
         self.user.level = 2
         self.user.hero_index = 1
         self.user.hero_class_name = "Traveler"
@@ -669,9 +682,9 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.db.expire_all()
         updated = self.db.get(User, self.user.id)
-        self.assertEqual(updated.xp, 310)
+        self.assertEqual(updated.xp, target_cumulative_xp)
         self.assertEqual(updated.level, 3)
-        self.assertEqual(updated.hero_class_name, "Speaker")
+        self.assertEqual(updated.hero_class_name, hero_class(3))
         self.assertEqual(updated.hero_index, 1)
         with TestClient(app) as client:
             profile = client.get(
@@ -682,12 +695,12 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
                 headers={"Authorization": f"Bearer {self.token}"},
             )
         self.assertEqual(profile.status_code, 200)
-        self.assertEqual(profile.json()["xp"], 310)
+        self.assertEqual(profile.json()["xp"], target_cumulative_xp)
         self.assertEqual(profile.json()["level"], 3)
         self.assertEqual(leaderboard.status_code, 200)
         self.assertEqual(
             next(row["xp"] for row in leaderboard.json() if row["is_current_user"]),
-            310,
+            target_cumulative_xp,
         )
 
     def test_streak_same_day_consecutive_and_missed_day_policy(self):

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lottie/lottie.dart';
@@ -6,9 +9,10 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
+import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
-import 'package:glossa_app/core/widgets/glossa_card.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
+import 'package:glossa_app/features/town/widgets/lesson_path.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -20,11 +24,29 @@ class TownScreen extends ConsumerStatefulWidget {
 }
 
 class _TownScreenState extends ConsumerState<TownScreen> {
-  bool _isExpanded = false;
   bool _isStartingLesson = false;
+  String? _selectedLessonId;
+  bool _isCardOpen = false;
+  Timer? _cardCloseTimer;
+
+  final Map<String, GlobalKey> _nodeKeys = {};
+  final GlobalKey _bodyKey = GlobalKey(debugLabel: 'town-body');
+  final GlobalKey _headerKey = GlobalKey(debugLabel: 'town-header');
+
+  @override
+  void dispose() {
+    _cardCloseTimer?.cancel();
+    super.dispose();
+  }
+
+  GlobalKey _nodeKeyFor(String lessonId) => _nodeKeys.putIfAbsent(
+    lessonId,
+    () => GlobalKey(debugLabel: 'lesson-node-$lessonId'),
+  );
 
   Future<void> _startLesson(Lesson lesson) async {
     if (_isStartingLesson) return;
+    _dismissCard(immediate: true);
     setState(() => _isStartingLesson = true);
     try {
       await ref.read(gameStateProvider.notifier).startLesson(lesson.id);
@@ -39,11 +61,44 @@ class _TownScreenState extends ConsumerState<TownScreen> {
     }
   }
 
+  void _handleLessonTap(Lesson lesson) {
+    if (_selectedLessonId == lesson.id && _isCardOpen) {
+      _dismissCard();
+      return;
+    }
+    _cardCloseTimer?.cancel();
+    setState(() {
+      _selectedLessonId = lesson.id;
+      _isCardOpen = true;
+    });
+  }
+
+  void _dismissCard({bool immediate = false}) {
+    if (_selectedLessonId == null || (!_isCardOpen && !immediate)) return;
+    _cardCloseTimer?.cancel();
+
+    if (immediate) {
+      setState(() {
+        _isCardOpen = false;
+        _selectedLessonId = null;
+      });
+      return;
+    }
+
+    setState(() => _isCardOpen = false);
+    _cardCloseTimer = Timer(GlossaMotion.modal, () {
+      if (!mounted || _isCardOpen) return;
+      setState(() => _selectedLessonId = null);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
     final user = gs.user;
     final lessonsAsync = ref.watch(townMapProvider);
+    final lessons = lessonsAsync.valueOrNull ?? const <Lesson>[];
+    final selectedLesson = _selectedLessonIn(lessons);
 
     if (gs.isLoading) {
       return const Scaffold(
@@ -54,85 +109,108 @@ class _TownScreenState extends ConsumerState<TownScreen> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Spacing.pagePadding,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: Spacing.lg),
-                    // Player header
-                    Row(
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => _dismissCard(),
+          child: Stack(
+            key: _bodyKey,
+            children: [
+              Positioned.fill(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (notification is ScrollStartNotification) {
+                      _dismissCard();
+                    }
+                    return false;
+                  },
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Spacing.pagePadding,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        HeroAvatar(
-                          heroIndex: user.heroIndex,
-                          level: user.level,
-                          size: 50,
-                          animateIdle: true,
-                          showShadow: true,
+                        const SizedBox(height: Spacing.lg),
+                        Row(
+                          key: _headerKey,
+                          children: [
+                            HeroAvatar(
+                              heroIndex: user.heroIndex,
+                              level: user.level,
+                              size: 50,
+                              animateIdle: true,
+                              showShadow: true,
+                            ),
+                            const SizedBox(width: Spacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Lv ${user.level} ${user.heroClassName}',
+                                    style: GlossaTypography.labelMedium
+                                        .copyWith(color: GlossaColors.blueDeep),
+                                  ),
+                                  Text(
+                                    'Ready, ${user.name}?',
+                                    style: GlossaTypography.headlineLarge,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: Spacing.sm),
+                            SizedBox(
+                              width: 58,
+                              height: 62,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Lottie.asset(
+                                    user.streak == 0
+                                        ? 'assets/animations/Freezing.json'
+                                        : 'assets/animations/Fire.json',
+                                    width: 58,
+                                    height: 62,
+                                    repeat: true,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: Spacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Lv ${user.level} ${user.heroClassName}',
-                                style: GlossaTypography.labelMedium.copyWith(
-                                  color: GlossaColors.blueDeep,
-                                ),
-                              ),
-                              Text(
-                                'Ready, ${user.name}?',
-                                style: GlossaTypography.headlineLarge,
-                              ),
-                            ],
+                        const SizedBox(height: Spacing.md),
+                        const SizedBox(height: Spacing.xl),
+                        lessonsAsync.when(
+                          data: _buildLessonSections,
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                          error: (error, _) => Center(
+                            child: Text('Error loading lessons: $error'),
                           ),
+                          skipLoadingOnRefresh: false,
                         ),
-                        const SizedBox(width: Spacing.sm),
-                        SizedBox(
-                          width: 58,
-                          height: 62,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Lottie.asset(
-                                user.streak == 0
-                                    ? 'assets/animations/Freezing.json'
-                                    : 'assets/animations/Fire.json',
-                                width: 58,
-                                height: 62,
-                                repeat: true,
-                                fit: BoxFit.contain,
-                              ),
-                            ],
-                          ),
-                        ),
+                        const SizedBox(height: Spacing.xxl),
                       ],
                     ),
-                    const SizedBox(height: Spacing.md),
-                    const SizedBox(height: Spacing.xl),
-                    lessonsAsync.when(
-                      data: _buildLessonSections,
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (error, _) =>
-                          Center(child: Text('Error loading lessons: $error')),
-                      skipLoadingOnRefresh: false,
-                    ),
-                    const SizedBox(height: Spacing.xxl),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+              if (selectedLesson != null)
+                _buildLessonCardOverlay(selectedLesson, lessons),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Lesson? _selectedLessonIn(List<Lesson> lessons) {
+    if (_selectedLessonId == null) return null;
+    for (final lesson in lessons) {
+      if (lesson.id == _selectedLessonId) return lesson;
+    }
+    return null;
   }
 
   Widget _buildLessonSections(List<Lesson> lessons) {
@@ -176,295 +254,172 @@ class _TownScreenState extends ConsumerState<TownScreen> {
 
     final sections = lessonsByUnit.entries.toList()
       ..sort((first, second) => first.key.compareTo(second.key));
+
+    final children = <Widget>[];
+    var startIndex = 0;
+    for (final section in sections) {
+      children.add(
+        _UnitSection(
+          unitId: section.key,
+          unitTitle: section.value.first.unitTitle,
+          clearedInUnit: section.value
+              .where((lesson) => lesson.status == LessonStatus.completed)
+              .length,
+          totalInUnit: section.value.length,
+          lessons: section.value,
+          startIndex: startIndex,
+          selectedLessonId: _selectedLessonId,
+          isCardOpen: _isCardOpen,
+          onLessonTap: _handleLessonTap,
+          nodeKeyFor: _nodeKeyFor,
+        ),
+      );
+      startIndex += section.value.length;
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final section in sections)
-          _UnitSection(
-            unitId: section.key,
-            unitTitle: section.value.first.unitTitle,
-            clearedInUnit: section.value
-                .where((lesson) => lesson.status == LessonStatus.completed)
-                .length,
-            totalInUnit: section.value.length,
-            lessons: _isExpanded
-                ? section.value
-                : section.value.take(3).toList(),
-            onStart: _startLesson,
-          ),
-        if (lessons.length > 3)
-          Center(
-            child: GestureDetector(
-              onTap: () => setState(() => _isExpanded = !_isExpanded),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: GlossaColors.yellowPrimary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: GlossaColors.blueNavy, width: 2),
-                ),
-                child: Icon(
-                  _isExpanded
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
-                  color: GlossaColors.textDark,
-                ),
-              ),
-            ),
-          ),
-      ],
+      children: children,
     );
   }
-}
 
-class _LessonPathItem extends StatelessWidget {
-  final Lesson lesson;
-  final bool isLast;
-  final void Function(Lesson)? onStart;
+  Widget _buildLessonCardOverlay(Lesson lesson, List<Lesson> lessons) {
+    final bodyBox = _bodyKey.currentContext?.findRenderObject() as RenderBox?;
+    final anchorBox =
+        _nodeKeys[lesson.id]?.currentContext?.findRenderObject() as RenderBox?;
+    if (bodyBox == null ||
+        anchorBox == null ||
+        !bodyBox.hasSize ||
+        !anchorBox.hasSize) {
+      return const SizedBox.shrink();
+    }
 
-  const _LessonPathItem({
-    required this.lesson,
-    required this.isLast,
-    this.onStart,
-  });
+    final bodySize = bodyBox.size;
+    final nodeTopLeft = bodyBox.globalToLocal(
+      anchorBox.localToGlobal(Offset.zero),
+    );
+    final nodeSize = anchorBox.size;
 
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Path node
-          SizedBox(
-            width: 50,
-            child: Column(
-              children: [
-                _statusNode,
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      color: GlossaColors.blueNavy.withValues(alpha: 0.3),
-                    ),
+    double headerBottom = 0;
+    final headerBox =
+        _headerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (headerBox != null && headerBox.hasSize) {
+      headerBottom =
+          bodyBox.globalToLocal(headerBox.localToGlobal(Offset.zero)).dy +
+          headerBox.size.height;
+    }
+
+    final minTop = math.max(Spacing.sm, headerBottom + Spacing.sm);
+    final availableWidth = math.max(
+      180.0,
+      bodySize.width - Spacing.pagePadding * 2,
+    );
+    final cardWidth = math.min(340.0, availableWidth);
+    final leftBound = Spacing.pagePadding;
+    final rightBound = math.max(
+      leftBound,
+      bodySize.width - Spacing.pagePadding - cardWidth,
+    );
+    final left = (nodeTopLeft.dx + nodeSize.width / 2 - cardWidth / 2)
+        .clamp(leftBound, rightBound)
+        .toDouble();
+
+    final belowTop = nodeTopLeft.dy + nodeSize.height + Spacing.sm;
+    final bottomLimit = bodySize.height - Spacing.lg;
+    final spaceBelow = bottomLimit - belowTop;
+    final spaceAbove = nodeTopLeft.dy - Spacing.sm - minTop;
+    final maxCardHeight = math.max(120.0, bottomLimit - minTop);
+
+    final double top;
+    final double maxHeight;
+    if (spaceBelow >= 140 && spaceBelow >= spaceAbove) {
+      top = math.max(belowTop, minTop);
+      maxHeight = math
+          .min(360.0, spaceBelow)
+          .clamp(120.0, maxCardHeight)
+          .toDouble();
+    } else if (spaceAbove >= 140) {
+      maxHeight = math
+          .min(360.0, spaceAbove)
+          .clamp(120.0, maxCardHeight)
+          .toDouble();
+      top = nodeTopLeft.dy - Spacing.sm - maxHeight;
+    } else {
+      // Very short viewport: prefer the roomier side and let the card scroll.
+      maxHeight = math
+          .max(spaceBelow, spaceAbove)
+          .clamp(120.0, maxCardHeight)
+          .toDouble();
+      top = spaceBelow >= spaceAbove
+          ? math.max(belowTop, minTop)
+          : nodeTopLeft.dy - Spacing.sm - maxHeight;
+    }
+    final clampedTop = top
+        .clamp(minTop, math.max(minTop, bottomLimit - maxHeight))
+        .toDouble();
+
+    final lessonNumber =
+        lessons.indexWhere((candidate) => candidate.id == lesson.id) + 1;
+
+    return Positioned(
+      left: left,
+      top: clampedTop,
+      width: cardWidth,
+      child: AnimatedSwitcher(
+        duration: GlossaMotion.modal,
+        switchInCurve: GlossaMotion.enter,
+        switchOutCurve: GlossaMotion.exit,
+        transitionBuilder: (child, animation) {
+          final scale = Tween<double>(begin: 0.96, end: 1).animate(animation);
+          return FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: scale, child: child),
+          );
+        },
+        child: !_isCardOpen
+            ? const SizedBox.shrink(key: ValueKey('closed'))
+            : ConstrainedBox(
+                key: ValueKey(lesson.id),
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: SingleChildScrollView(
+                  child: LessonInfoCard(
+                    lesson: lesson,
+                    lessonNumber: lessonNumber,
+                    userLevel: ref.read(gameStateProvider).user.level,
+                    onDismiss: _dismissCard,
+                    onBegin: () => _startLesson(lesson),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(width: Spacing.sm),
-          // Lesson card
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: Spacing.lg),
-              child: GlossaCard(
-                backgroundColor:
-                    lesson.status == LessonStatus.locked ||
-                        lesson.status == LessonStatus.unavailable
-                    ? GlossaColors.creamPale
-                    : GlossaColors.white,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            lesson.title,
-                            style: GlossaTypography.headlineSmall.copyWith(
-                              color:
-                                  lesson.status == LessonStatus.locked ||
-                                      lesson.status == LessonStatus.unavailable
-                                  ? GlossaColors.textSubtle
-                                  : GlossaColors.textDark,
-                            ),
-                          ),
-                          if (lesson.isCheckpoint || lesson.isCapstone)
-                            Text(
-                              lesson.isCapstone ? 'CAPSTONE' : 'CHECKPOINT',
-                              style: GlossaTypography.labelSmall.copyWith(
-                                color: GlossaColors.redAction,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${lesson.plannedExerciseCount} exercises · ${lesson.xpReward} XP',
-                            style: GlossaTypography.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    _statusBadge,
-                  ],
                 ),
               ),
-            ),
-          ),
-        ],
       ),
     );
-  }
-
-  Widget get _statusNode {
-    switch (lesson.status) {
-      case LessonStatus.completed:
-        return Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: GlossaColors.yellowPrimary,
-            shape: BoxShape.circle,
-            border: Border.all(color: GlossaColors.blueNavy, width: 3),
-          ),
-          child: const Icon(
-            Icons.check_rounded,
-            color: GlossaColors.blueNavy,
-            size: 30,
-          ),
-        );
-      case LessonStatus.available:
-        return Container(
-          width: 46,
-          height: 46,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: GlossaColors.yellowPrimary,
-            shape: BoxShape.circle,
-            border: Border.all(color: GlossaColors.blueNavy, width: 3),
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: GlossaColors.redAction,
-              shape: BoxShape.circle,
-              border: Border.all(color: GlossaColors.blueNavy, width: 1.5),
-            ),
-            child: Center(
-              child: Text(
-                'GO',
-                style: GlossaTypography.labelSmall.copyWith(
-                  color: GlossaColors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 10,
-                ),
-              ),
-            ),
-          ),
-        );
-      case LessonStatus.locked:
-        return Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: GlossaColors.creamPale,
-            shape: BoxShape.circle,
-            border: Border.all(color: GlossaColors.disabledGray, width: 2.5),
-          ),
-          child: Center(
-            child: Icon(
-              Icons.lock_outline_rounded,
-              color: GlossaColors.textSubtle,
-              size: 19,
-            ),
-          ),
-        );
-      case LessonStatus.unavailable:
-        return Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: GlossaColors.creamPale,
-            shape: BoxShape.circle,
-            border: Border.all(color: GlossaColors.disabledGray, width: 2.5),
-          ),
-          child: const Icon(
-            Icons.lock_outline_rounded,
-            color: GlossaColors.textSubtle,
-            size: 19,
-          ),
-        );
-    }
-  }
-
-  Widget get _statusBadge {
-    switch (lesson.status) {
-      case LessonStatus.completed:
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: GlossaColors.yellowPrimary,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
-          ),
-          child: Text(
-            'Cleared',
-            style: GlossaTypography.labelSmall.copyWith(
-              color: GlossaColors.textDark,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        );
-      case LessonStatus.available:
-        return GestureDetector(
-          onTap: onStart == null ? null : () => onStart!(lesson),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(
-              color: GlossaColors.redAction,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
-            ),
-            child: Text(
-              'Go!',
-              style: GlossaTypography.labelSmall.copyWith(
-                color: GlossaColors.white,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        );
-      case LessonStatus.locked:
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE1E5E5),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: GlossaColors.textSubtle, width: 2),
-          ),
-          child: Text(
-            'Lv ${lesson.requiredLevel}',
-            style: GlossaTypography.labelSmall,
-          ),
-        );
-      case LessonStatus.unavailable:
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE1E5E5),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: GlossaColors.textSubtle, width: 2),
-          ),
-          child: Text('Coming soon', style: GlossaTypography.labelSmall),
-        );
-    }
   }
 }
 
 class _UnitSection extends StatelessWidget {
-  final int unitId;
-  final String? unitTitle;
-  final int clearedInUnit;
-  final int totalInUnit;
-  final List<Lesson> lessons;
-  final void Function(Lesson) onStart;
-
   const _UnitSection({
     required this.unitId,
     required this.unitTitle,
     required this.clearedInUnit,
     required this.totalInUnit,
     required this.lessons,
-    required this.onStart,
+    required this.startIndex,
+    required this.selectedLessonId,
+    required this.isCardOpen,
+    required this.onLessonTap,
+    required this.nodeKeyFor,
   });
+
+  final int unitId;
+  final String? unitTitle;
+  final int clearedInUnit;
+  final int totalInUnit;
+  final List<Lesson> lessons;
+  final int startIndex;
+  final String? selectedLessonId;
+  final bool isCardOpen;
+  final ValueChanged<Lesson> onLessonTap;
+  final GlobalKey Function(String lessonId) nodeKeyFor;
 
   @override
   Widget build(BuildContext context) {
@@ -499,13 +454,15 @@ class _UnitSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Spacing.xl),
-        ...lessons.map(
-          (lesson) => _LessonPathItem(
-            lesson: lesson,
-            isLast: lessons.last == lesson,
-            onStart: onStart,
-          ),
+        LessonPath(
+          lessons: lessons,
+          startIndex: startIndex,
+          selectedLessonId: selectedLessonId,
+          isCardOpen: isCardOpen,
+          onLessonTap: onLessonTap,
+          nodeKeyFor: nodeKeyFor,
         ),
+        const SizedBox(height: Spacing.lg),
       ],
     );
   }

@@ -49,6 +49,14 @@ def validate_curriculum(curriculum: dict[str, Any]) -> None:
     if len({lesson["id"] for lesson in lessons}) != len(lessons):
         raise ValueError("Curriculum contains duplicate lesson ids")
 
+    unit_lesson_ids = [
+        lesson_id for unit in units for lesson_id in unit["lesson_ids"]
+    ]
+    if len(unit_lesson_ids) != len(set(unit_lesson_ids)):
+        raise ValueError("Curriculum units list the same lesson more than once")
+    if {lesson["id"] for lesson in lessons} != set(unit_lesson_ids):
+        raise ValueError("Curriculum units must list every lesson exactly once")
+
     unit_ids = {unit["id"] for unit in units}
     word_ids = {word["id"] for word in words}
     exercise_ids: set[str] = set()
@@ -296,6 +304,12 @@ def seed_curriculum(db: Session, course_id: str = "en_new") -> dict[str, int]:
     """Upsert JSON content without changing legacy lessons or learner records."""
     curriculum = load_curriculum()
     words, image_by_word = _word_maps(curriculum)
+    # Lesson sequence is the lesson's position inside its own unit, so any
+    # lessons-per-unit layout seeds with unique, ordered sequences.
+    lesson_sequence_by_id: dict[str, int] = {}
+    for unit_data in curriculum["units"]:
+        for position, lesson_id in enumerate(unit_data["lesson_ids"], start=1):
+            lesson_sequence_by_id[lesson_id] = position
     unit_rows: dict[str, Unit] = {}
     created_units = created_lessons = created_exercises = 0
 
@@ -325,7 +339,11 @@ def seed_curriculum(db: Session, course_id: str = "en_new") -> dict[str, int]:
     for lesson_data in curriculum["lessons"]:
         unit = unit_rows[lesson_data["unit_id"]]
         lesson = db.get(Lesson, lesson_data["id"])
-        local_sequence = (int(lesson_data["number"]) - 1) % 3 + 1
+        local_sequence = lesson_sequence_by_id.get(lesson_data["id"])
+        if local_sequence is None:
+            raise ValueError(
+                f"Lesson {lesson_data['id']} is not listed in its unit's lesson_ids"
+            )
         if lesson is not None and (
             lesson.content_data is None
             or lesson.unit_id is None

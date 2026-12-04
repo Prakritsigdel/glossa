@@ -8,6 +8,8 @@ import '../../features/onboarding/screens/welcome_screen.dart';
 import '../../features/authentication/screens/signup_screen.dart';
 import '../../features/authentication/screens/login_screen.dart';
 import '../../features/character/screens/character_selection_screen.dart';
+import '../../features/onboarding/screens/language_selection_screen.dart';
+import '../../shared/models/demo_user.dart';
 import '../../features/town/screens/town_loading_screen.dart';
 import '../../features/town/screens/town_screen.dart';
 import '../../features/lessons/screens/battle_loading_screen.dart';
@@ -25,6 +27,7 @@ abstract final class AppRoutes {
   static const String signup = '/signup';
   static const String login = '/login';
   static const String characterSelect = '/character-select';
+  static const String languageSelect = '/language-select';
   static const String townLoading = '/town-loading';
   static const String town = '/town';
   static const String battleLoading = '/battle-loading';
@@ -39,16 +42,20 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'root',
 );
 
+/// Where an authenticated learner belongs after launch or sign-in.
+///
+/// Learners without a confirmed course are still onboarding and must finish
+/// language selection; everyone else goes straight to Town.
+String destinationForAuthenticatedUser(DemoUser user) =>
+    user.hasCompletedOnboarding ? AppRoutes.town : AppRoutes.languageSelect;
+
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: AppRoutes.splash,
   errorBuilder: (context, state) => NotFoundScreen(uri: state.uri.toString()),
   routes: [
     // ─── Onboarding & Entry Flow ──────────────────────
-    GoRoute(
-      path: '/',
-      redirect: (context, state) => AppRoutes.splash,
-    ),
+    GoRoute(path: '/', redirect: (context, state) => AppRoutes.splash),
     GoRoute(
       path: AppRoutes.splash,
       pageBuilder: (context, state) => fadeTransitionPage(
@@ -93,6 +100,16 @@ final GoRouter appRouter = GoRouter(
           child: CharacterSelectionScreen(isEditing: isEditing),
         );
       },
+    ),
+
+    // ─── Language / Course Selection (Onboarding) ───────
+    GoRoute(
+      path: AppRoutes.languageSelect,
+      pageBuilder: (context, state) => slideFadeTransitionPage(
+        context: context,
+        state: state,
+        child: const LanguageSelectionScreen(),
+      ),
     ),
 
     // ─── Town Loading Transition ──────────────────────

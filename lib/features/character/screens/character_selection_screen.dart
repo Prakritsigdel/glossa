@@ -83,7 +83,7 @@ class _CharacterSelectionScreenState
         context.go(AppRoutes.profile);
       }
     } else {
-      context.go(AppRoutes.townLoading);
+      context.go(AppRoutes.languageSelect);
     }
   }
 

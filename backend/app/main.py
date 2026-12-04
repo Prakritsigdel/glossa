@@ -342,13 +342,13 @@ def register(payload: Registration, db: Session = Depends(db_session)):
         raise HTTPException(status_code=409, detail="An account with this email already exists. Sign in or use a different email.")
     if db.scalar(select(User).where(func.lower(User.name) == payload.name.lower())):
         raise HTTPException(status_code=409, detail="That username is already taken. Choose a different username.")
-    # Glossa is English->Newari only; new users are assigned en_new.
-    en_new_course = db.scalar(select(Course).where(Course.id == "en_new"))
+    # New learners confirm their language course during onboarding. Until
+    # then active_course_id stays null so a restart can resume that step.
     user = User(
         name=payload.name.strip(),
         email=payload.email.lower(),
         password_hash=hash_password(payload.password),
-        active_course_id="en_new" if en_new_course is not None else None,
+        active_course_id=None,
     )
     db.add(user)
     try:

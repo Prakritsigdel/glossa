@@ -72,9 +72,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Continue (load save)'));
+    await tester.ensureVisible(find.text('Continue Game'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue (load save)'));
+    await tester.tap(find.text('Continue Game'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
 
@@ -160,9 +160,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Continue (load save)'));
+    await tester.ensureVisible(find.text('Continue Game'));
     await tester.pumpAndSettle();
-    expect(find.text('Continue (load save)'), findsOneWidget);
+    expect(find.text('Continue Game'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
