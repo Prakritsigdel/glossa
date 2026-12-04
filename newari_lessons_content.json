@@ -236,15 +236,15 @@
     },
     "rules": {
       "stats": "stats = base_stats + sum(stat_gains of lessons completed for the first time); never stored randomly; replays add nothing",
-      "xp": "xp_earned = sum(xp of exercises answered correctly on the first and only try); a wrong answer forfeits that exercise's xp and skips to the next exercise",
+      "xp": "xp_earned = full exercise xp for a correct first answer; if an incorrect exercise is corrected during end-of-lesson review, award half its xp rounded up to a whole point",
       "replay_xp_multiplier": 0.25,
       "checkpoint_pass_threshold": 0.8,
       "level_curve": "xp needed to go from level n to n+1 = 100 + 25*(n-1)",
-      "mistake_review": "PROPOSED (needs app support): after the last exercise, wrongly answered exercises are shown once more for 0 xp, like the Duolingo \"fix some mistakes\" step. Does not change the xp rule above."
+      "mistake_review": "After the last exercise, wrongly answered exercises are shown once more. A corrected review answer earns half of that exercise's xp, rounded up."
     },
     "totals": {
       "xp_max": 322,
-      "exercises": 150,
+      "exercises": 175,
       "final_stats": {
         "hp": 200,
         "attack": 25,
@@ -1134,7 +1134,7 @@
         "speed": 1,
         "magic": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L01-E01",
@@ -1308,7 +1308,42 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L01-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Hello!",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "Thank you!",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w01"
+            },
+            {
+              "word_id": "w02"
+            },
+            {
+              "word_id": "w03"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L01-E06",
@@ -1359,7 +1394,7 @@
         "speed": 1,
         "magic": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L02-E01",
@@ -1546,7 +1581,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L02-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Is everything good?",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "Is everything fine?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w05"
+            },
+            {
+              "word_id": "w03"
+            },
+            {
+              "word_id": "w04"
+            },
+            {
+              "word_id": "w06"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L02-E06",
@@ -1602,7 +1675,7 @@
         "hp": 3,
         "speed": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L03-E01",
@@ -1789,7 +1862,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L03-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Who are we talking about? [I]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "And you?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w07"
+            },
+            {
+              "word_id": "w06"
+            },
+            {
+              "word_id": "w08"
+            },
+            {
+              "word_id": "w09"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L03-E06",
@@ -1845,7 +1956,7 @@
         "hp": 3,
         "speed": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L04-E01",
@@ -2032,7 +2143,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L04-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Who?",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w11"
+            },
+            {
+              "word_id": "w09"
+            },
+            {
+              "word_id": "w10"
+            },
+            {
+              "word_id": "w12"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L04-E06",
@@ -2096,7 +2245,7 @@
         "speed": 3,
         "magic": 2
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L05-E01",
@@ -2283,7 +2432,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L05-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Hello!",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "Is everything good?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w01"
+            },
+            {
+              "word_id": "w10"
+            },
+            {
+              "word_id": "w11"
+            },
+            {
+              "word_id": "w12"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L05-E06",
@@ -2339,7 +2526,7 @@
         "defense": 1,
         "attack": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L06-E01",
@@ -2526,7 +2713,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L06-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Who is this? [Mother]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "And who is this? [Father]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w13"
+            },
+            {
+              "word_id": "w14"
+            },
+            {
+              "word_id": "w15"
+            },
+            {
+              "word_id": "w16"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L06-E06",
@@ -2584,7 +2809,7 @@
         "defense": 1,
         "attack": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L07-E01",
@@ -2771,7 +2996,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L07-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Who is the younger boy?",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "Who is the younger girl?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w17"
+            },
+            {
+              "word_id": "w18"
+            },
+            {
+              "word_id": "w19"
+            },
+            {
+              "word_id": "w20"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L07-E06",
@@ -2828,7 +3091,7 @@
         "hp": 3,
         "defense": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L08-E01",
@@ -3015,7 +3278,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L08-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Who is this? [Woman]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "And who is this? [Man]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w23"
+            },
+            {
+              "word_id": "w21"
+            },
+            {
+              "word_id": "w22"
+            },
+            {
+              "word_id": "w24"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L08-E06",
@@ -3072,7 +3373,7 @@
         "hp": 3,
         "defense": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L09-E01",
@@ -3259,7 +3560,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L09-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Who is this? [This]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "Is this your family?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w25"
+            },
+            {
+              "word_id": "w26"
+            },
+            {
+              "word_id": "w27"
+            },
+            {
+              "word_id": "w28"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L09-E06",
@@ -3331,7 +3670,7 @@
         "defense": 3,
         "attack": 2
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L10-E01",
@@ -3518,7 +3857,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L10-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Who is the mother?",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "Who is the younger brother?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w13"
+            },
+            {
+              "word_id": "w26"
+            },
+            {
+              "word_id": "w27"
+            },
+            {
+              "word_id": "w28"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L10-E06",
@@ -3575,7 +3952,7 @@
         "magic": 1,
         "defense": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L11-E01",
@@ -3762,7 +4139,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L11-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "How many? [One]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "And these? [Two]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w29"
+            },
+            {
+              "word_id": "w31"
+            },
+            {
+              "word_id": "w32"
+            },
+            {
+              "word_id": "w33"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L11-E06",
@@ -3819,7 +4234,7 @@
         "magic": 1,
         "defense": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L12-E01",
@@ -4006,7 +4421,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L12-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What comes after five? [Six]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What comes next? [Seven]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w40"
+            },
+            {
+              "word_id": "w42"
+            },
+            {
+              "word_id": "w43"
+            },
+            {
+              "word_id": "w44"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L12-E06",
@@ -4063,7 +4516,7 @@
         "hp": 3,
         "magic": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L13-E01",
@@ -4250,7 +4703,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L13-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What colour is this? [Red]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What is this? [House]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w34"
+            },
+            {
+              "word_id": "w42"
+            },
+            {
+              "word_id": "w43"
+            },
+            {
+              "word_id": "w44"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L13-E06",
@@ -4306,7 +4797,7 @@
         "hp": 3,
         "magic": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L14-E01",
@@ -4493,7 +4984,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L14-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Bowl]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "And this? [Paper / book]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w38"
+            },
+            {
+              "word_id": "w43"
+            },
+            {
+              "word_id": "w44"
+            },
+            {
+              "word_id": "w45"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L14-E06",
@@ -4562,7 +5091,7 @@
         "magic": 3,
         "defense": 2
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L15-E01",
@@ -4749,7 +5278,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L15-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "How many? [Five]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What colour? [White]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w33"
+            },
+            {
+              "word_id": "w43"
+            },
+            {
+              "word_id": "w44"
+            },
+            {
+              "word_id": "w45"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L15-E06",
@@ -4804,7 +5371,7 @@
         "attack": 1,
         "speed": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L16-E01",
@@ -4981,7 +5548,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L16-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Cooked rice]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Tea]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w46"
+            },
+            {
+              "word_id": "w45"
+            },
+            {
+              "word_id": "w47"
+            },
+            {
+              "word_id": "w48"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L16-E06",
@@ -5032,7 +5637,7 @@
         "attack": 1,
         "speed": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L17-E01",
@@ -5219,7 +5824,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L17-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Fish]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Beaten rice]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w49"
+            },
+            {
+              "word_id": "w48"
+            },
+            {
+              "word_id": "w50"
+            },
+            {
+              "word_id": "w51"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L17-E06",
@@ -5275,7 +5918,7 @@
         "hp": 3,
         "attack": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L18-E01",
@@ -5462,7 +6105,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L18-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What do you do with a drink?",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What do you do when giving something?",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w52"
+            },
+            {
+              "word_id": "w51"
+            },
+            {
+              "word_id": "w53"
+            },
+            {
+              "word_id": "w54"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L18-E06",
@@ -5517,7 +6198,7 @@
         "hp": 3,
         "attack": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L19-E01",
@@ -5694,7 +6375,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L19-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Is this object big or small? [Big]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "And this one? [Small]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w55"
+            },
+            {
+              "word_id": "w53"
+            },
+            {
+              "word_id": "w54"
+            },
+            {
+              "word_id": "w56"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L19-E06",
@@ -5759,7 +6478,7 @@
         "attack": 3,
         "speed": 2
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L20-E01",
@@ -5946,7 +6665,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L20-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Fish]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What do you do with food? [Eat]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w49"
+            },
+            {
+              "word_id": "w54"
+            },
+            {
+              "word_id": "w55"
+            },
+            {
+              "word_id": "w56"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L20-E06",
@@ -6004,7 +6761,7 @@
         "attack": 1,
         "magic": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L21-E01",
@@ -6191,7 +6948,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L21-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Door]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What is outside? [Road]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w57"
+            },
+            {
+              "word_id": "w58"
+            },
+            {
+              "word_id": "w59"
+            },
+            {
+              "word_id": "w60"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L21-E06",
@@ -6248,7 +7043,7 @@
         "defense": 1,
         "attack": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L22-E01",
@@ -6435,7 +7230,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L22-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Where?",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What is this? [Fire]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w62"
+            },
+            {
+              "word_id": "w60"
+            },
+            {
+              "word_id": "w61"
+            },
+            {
+              "word_id": "w63"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L22-E06",
@@ -6491,7 +7324,7 @@
       "stat_gains": {
         "hp": 3
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L23-E01",
@@ -6678,7 +7511,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L23-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "What do you do when leaving for somewhere? [Go]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What do you do when arriving? [Come]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w64"
+            },
+            {
+              "word_id": "w65"
+            },
+            {
+              "word_id": "w66"
+            },
+            {
+              "word_id": "w67"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L23-E06",
@@ -6733,7 +7604,7 @@
       "stat_gains": {
         "hp": 3
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L24-E01",
@@ -6920,7 +7791,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L24-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "When? [Today]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What do you do when putting words on paper? [Write]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w69"
+            },
+            {
+              "word_id": "w67"
+            },
+            {
+              "word_id": "w68"
+            },
+            {
+              "word_id": "w70"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L24-E06",
@@ -6992,7 +7901,7 @@
         "attack": 2,
         "magic": 1
       },
-      "exercise_count": 6,
+      "exercise_count": 7,
       "exercises": [
         {
           "id": "L25-E01",
@@ -7179,7 +8088,45 @@
             }
           ],
           "answer_index": 0,
-          "xp": 2
+          "xp": 1
+        },
+        {
+          "id": "L25-E05B",
+          "type": "dialogueComplete",
+          "dialogue_structure": [
+            {
+              "speaker": "Person A",
+              "text": "Where are you going? [Go]",
+              "order": 1
+            },
+            {
+              "speaker": "Person B",
+              "text": "",
+              "missing": true,
+              "order": 2
+            },
+            {
+              "speaker": "Person A",
+              "text": "What are you doing today? [Write]",
+              "order": 3
+            }
+          ],
+          "options": [
+            {
+              "word_id": "w64"
+            },
+            {
+              "word_id": "w68"
+            },
+            {
+              "word_id": "w69"
+            },
+            {
+              "word_id": "w70"
+            }
+          ],
+          "answer_index": 0,
+          "xp": 1
         },
         {
           "id": "L25-E06",

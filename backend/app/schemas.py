@@ -81,6 +81,7 @@ class AnswerIn(BaseModel):
     selected_option_id: str | None = None
     selected_pairs: dict[str, str] | None = None
     selected_tile_ids: list[str] | None = None
+    selected_dialogue_answers: dict[str, str] | None = None
 
 
 class AttemptIn(BaseModel):
@@ -196,6 +197,7 @@ class ExerciseAnswerIn(BaseModel):
     selected_option_id: str | None = None
     selected_pairs: dict[str, str] | None = None
     selected_tile_ids: list[str] | None = None
+    selected_dialogue_answers: dict[str, str] | None = None
 
 
 class LessonAttemptIn(BaseModel):
@@ -250,6 +252,7 @@ class LessonAttemptOut(BaseModel):
     already_completed: bool = False
     completed: bool = False
     missed_vocabulary: list[dict] = Field(default_factory=list)
+    new_vocabulary: list[dict] = Field(default_factory=list)
     stat_gains: dict[str, int] = Field(default_factory=dict)
     hero_stats: dict[str, int] = Field(default_factory=dict)
     old_level: int = 1

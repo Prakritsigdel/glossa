@@ -172,7 +172,7 @@ class Exercise {
   final List<AnswerOption> wordTiles;
 
   // ── Dialogue structure (dialogueComplete) ──
-  /// Ordered dialogue lines, one flagged as missing.
+  /// Ordered dialogue lines with one line containing a missing-word blank.
   final List<Map<String, dynamic>>? dialogueStructure;
 
   // ── Illustration reference (pictureToWord / wordToPicture) ──

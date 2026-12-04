@@ -50,6 +50,7 @@ from app.schemas import (
 from app.progression import (
     compute_hero_stats,
     credited_xp,
+    exercise_xp_earned,
     hero_class,
     level_state,
     lesson_passed,
@@ -157,6 +158,18 @@ def is_exercise_payload_valid(exercise: Exercise) -> bool:
             and bool(correct_sequence)
             and set(correct_sequence).issubset(tile_ids)
             and all(tile.get("romanization") for tile in tiles if tile.get("is_devanagari"))
+        )
+    if exercise.exercise_type == "dialogueComplete":
+        targets = (exercise.correct_answer_config or {}).get("dialogue_answers", {})
+        blanks = [
+            line["blank"] for line in (exercise.dialogue_structure or [])
+            if isinstance(line, dict) and isinstance(line.get("blank"), dict)
+        ]
+        return (
+            len(blanks) == 1
+            and len(options) in (5, 6)
+            and set(targets) == {blank.get("id") for blank in blanks}
+            and set(targets.values()).issubset(set(option_ids))
         )
     if len(options) < 2:
         return False
@@ -1054,11 +1067,20 @@ def submit_attempt(
         )
 
     total_questions = len(exercises)
-    correct_count = sum(submission.correct is True for submission in submissions)
+    correct_count = sum(
+        submission.correct is True
+        or bool(_review_state(submission).get("corrected", False))
+        for submission in submissions
+    )
     earned = sum(
-        exercise.xp
+        exercise_xp_earned(
+            exercise.xp,
+            correct=submission_by_id[exercise.id].correct is True,
+            review_corrected=bool(
+                _review_state(submission_by_id[exercise.id]).get("corrected", False)
+            ),
+        )
         for exercise in exercises
-        if submission_by_id[exercise.id].correct is True
     )
     lesson_data = lesson.content_data or {}
     passed = lesson_passed(lesson_data, correct_count, total_questions)
@@ -1131,7 +1153,11 @@ def submit_attempt(
                     and exercise.exercise_type != "matchWords"
                     else None
                 ),
-                xp=exercise.xp,
+                xp=exercise_xp_earned(
+                    exercise.xp,
+                    correct=submission.correct is True,
+                    review_corrected=review_corrected,
+                ),
                 mistake_count=(submission.result_payload or {}).get(
                     "mistake_count", 0
                 ),
@@ -1149,6 +1175,16 @@ def submit_attempt(
             "english": word_map[word_id]["english"],
         }
         for word_id in sorted(missed_ids)
+        if word_id in word_map
+    ]
+    new_vocabulary = [
+        {
+            "id": word_id,
+            "newari": word_map[word_id]["newari"],
+            "romanization": word_map[word_id]["roman"],
+            "english": word_map[word_id]["english"],
+        }
+        for word_id in lesson_data.get("new_word_ids", [])
         if word_id in word_map
     ]
     stat_gains = dict(lesson_data.get("stat_gains", {})) if newly_completed else {}
@@ -1177,6 +1213,7 @@ def submit_attempt(
         already_completed=completed_before,
         completed=completed_before or passed,
         missed_vocabulary=missed_vocabulary,
+        new_vocabulary=new_vocabulary,
         stat_gains=stat_gains,
         hero_stats=hero_stats,
         old_level=old_level,
@@ -1334,7 +1371,18 @@ def check_answer(
                     status_code=409,
                     detail="This exercise has already been corrected",
                 )
-            if exercise.exercise_type in ("translate", "wordOrder"):
+            if exercise.exercise_type == "dialogueComplete":
+                if answer.selected_dialogue_answers is None:
+                    raise HTTPException(status_code=422, detail="Answer every dialogue blank")
+                submitted = answer.selected_dialogue_answers or {}
+                correct_answers = (exercise.correct_answer_config or {}).get("dialogue_answers", {})
+                valid_option_ids = {option["id"] for option in (exercise.options or [])}
+                is_correct = (
+                    set(submitted) == set(correct_answers)
+                    and submitted == correct_answers
+                    and set(submitted.values()).issubset(valid_option_ids)
+                )
+            elif exercise.exercise_type in ("translate", "wordOrder"):
                 if (
                     answer.selected_tile_ids is None
                     or answer.selected_option_id is not None
@@ -1395,6 +1443,11 @@ def check_answer(
                 "xp_earned": 0,
                 "correct_answer": (
                     _correct_answer(exercise) if not is_correct else None
+                ),
+                "correct_dialogue_answers": (
+                    (exercise.correct_answer_config or {}).get("dialogue_answers", {})
+                    if exercise.exercise_type == "dialogueComplete" and not is_correct
+                    else None
                 ),
                 "correct_option_id": (
                     exercise.answer_id if not is_correct else None
@@ -1494,6 +1547,36 @@ def check_answer(
             "missed_word_ids": missed_ids,
             "mistake_count": mistake_count,
         }
+    elif exercise.exercise_type == "dialogueComplete":
+        submitted = answer.selected_dialogue_answers or {}
+        correct_answers = (exercise.correct_answer_config or {}).get("dialogue_answers", {})
+        lines = exercise.dialogue_structure or []
+        valid_answers = {
+            line["blank"]["id"] for line in lines if line.get("blank")
+        }
+        if answer.selected_dialogue_answers is None or set(submitted) != set(valid_answers):
+            raise HTTPException(status_code=422, detail="Answer every dialogue blank")
+        all_option_ids = {option["id"] for option in (exercise.options or [])}
+        if any(option_id not in all_option_ids for option_id in submitted.values()):
+            raise HTTPException(status_code=422, detail="Unknown dialogue answer option")
+        is_correct = submitted == correct_answers
+        missed_ids = list(dict.fromkeys(
+            line["blank"]["target_word_id"] for line in lines
+            if line.get("blank") and submitted.get(line["blank"]["id"]) != correct_answers.get(line["blank"]["id"])
+        ))
+        response = {
+            "correct": is_correct,
+            "pair_correct": None,
+            "is_final": True,
+            "matched_pairs": {},
+            "xp_earned": exercise.xp if is_correct else 0,
+            "correct_answer": None,
+            "correct_dialogue_answers": correct_answers,
+            "missed_word_ids": missed_ids,
+            "mistake_count": 0,
+        }
+        matched_pairs = {}
+        finalized = True
     elif exercise.exercise_type in ("translate", "wordOrder"):
         if (
             answer.selected_tile_ids is None

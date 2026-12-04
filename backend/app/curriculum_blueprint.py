@@ -28,12 +28,57 @@ def _content_path() -> Path:
     return Path(__file__).resolve().parents[2] / "newari_lessons_content.json"
 
 
+def _dialogue_content_path() -> Path:
+    mounted = Path("/glossa_dialogue_exercises.json")
+    if mounted.is_file():
+        return mounted
+    return Path(__file__).resolve().parents[2] / "glossa_dialogue_exercises.json"
+
+
 @lru_cache(maxsize=1)
 def load_curriculum() -> dict[str, Any]:
     path = _content_path()
     if not path.is_file():
         raise FileNotFoundError(f"Authoritative curriculum JSON not found: {path}")
     curriculum = json.loads(path.read_text(encoding="utf-8"))
+    dialogue_path = _dialogue_content_path()
+    if dialogue_path.is_file():
+        dialogue_bank = json.loads(dialogue_path.read_text(encoding="utf-8"))
+        dialogue_by_lesson: dict[str, list[dict[str, Any]]] = {}
+        for item in dialogue_bank["exercises"]:
+            dialogue_by_lesson.setdefault(item["lesson_id"], []).append(item)
+        for lesson in curriculum["lessons"]:
+            sources = dialogue_by_lesson.get(lesson["id"])
+            if not sources:
+                continue
+            dialogue_indexes = [
+                index for index, item in enumerate(lesson["exercises"])
+                if item["type"] == "dialogueComplete"
+            ]
+            if not dialogue_indexes:
+                continue
+            target_index = dialogue_indexes[0]
+            target = lesson["exercises"][target_index]
+            replacements = []
+            for source in sources:
+                dialogue = dict(target)
+                dialogue.update({
+                    "id": source["id"],
+                    "title": source.get("title"),
+                    "scenario": source.get("scenario"),
+                    "prompt": source.get("prompt"),
+                    "dialogue": source["dialogue"],
+                    "blank_count": source["blank_count"],
+                    "options_word_ids": source["options_word_ids"],
+                    "review_status": source.get("review_status"),
+                    "xp": source["xp"],
+                })
+                replacements.append(dialogue)
+            lesson["exercises"] = [
+                item for item in lesson["exercises"]
+                if item["type"] != "dialogueComplete"
+            ]
+            lesson["exercises"][target_index:target_index] = replacements
     validate_curriculum(curriculum)
     return curriculum
 
@@ -105,16 +150,23 @@ def validate_curriculum(curriculum: dict[str, Any]) -> None:
                 if not set(answer).issubset(tile_ids):
                     raise ValueError(f"{exercise_id} references an unknown translation tile")
             elif exercise["type"] == "dialogueComplete":
-                if not isinstance(exercise.get("dialogue_structure"), list) or not any(
-                    line.get("missing") is True for line in exercise["dialogue_structure"]
+                dialogue = exercise.get("dialogue")
+                if not isinstance(dialogue, list) or not dialogue:
+                    raise ValueError(f"{exercise_id} requires dialogue lines")
+                blanks = [line["blank"] for line in dialogue if isinstance(line, dict) and isinstance(line.get("blank"), dict)]
+                shared_options = exercise.get("options_word_ids")
+                if (
+                    len(blanks) != 1
+                    or len(blanks) != exercise.get("blank_count")
+                    or not isinstance(shared_options, list)
+                    or len(shared_options) not in (5, 6)
+                    or len(set(shared_options)) != len(shared_options)
+                    or not set(shared_options).issubset(word_ids)
                 ):
-                    raise ValueError(f"{exercise_id} requires a missing dialogue line")
-                options = exercise.get("options")
-                answer_index = exercise.get("answer_index")
-                if not isinstance(options, list) or len(options) < 2 or not isinstance(answer_index, int) or not 0 <= answer_index < len(options):
-                    raise ValueError(f"{exercise_id} has invalid dialogue options")
-                if any(option.get("word_id") not in word_ids for option in options):
-                    raise ValueError(f"{exercise_id} references an unknown dialogue word")
+                    raise ValueError(f"{exercise_id} has an invalid blank count")
+                for blank in blanks:
+                    if blank.get("target_word_id") not in shared_options:
+                        raise ValueError(f"{exercise_id} has invalid blank choices")
             else:
                 options = exercise.get("options")
                 answer_index = exercise.get("answer_index")
@@ -268,7 +320,7 @@ def _exercise_record(
         correct_answer_config = {
             "correct_option_id": options[source["answer_index"]]["id"]
         }
-    elif exercise_type in ("translate", "dialogueComplete"):
+    elif exercise_type == "translate":
         for index, option in enumerate(source.get("options", [])):
             word = words[option["word_id"]]
             options.append({
@@ -295,8 +347,46 @@ def _exercise_record(
                     "word_id": word["id"],
                 })
             correct_answer_config = {"correct_sequence": [f"{exercise_id}-{tile_id}" for tile_id in source["correct_sequence"]]}
-        else:
-            dialogue_structure = source["dialogue_structure"]
+    elif exercise_type == "dialogueComplete":
+        dialogue_bank = json.loads(_dialogue_content_path().read_text(encoding="utf-8"))
+        characters = {item["id"]: item["name"] for item in dialogue_bank.get("characters", [])}
+        dialogue_structure = []
+        option_ids_by_word = {
+            word_id: f"{exercise_id}-D-{word_id}"
+            for word_id in source["options_word_ids"]
+        }
+        for word_id in source["options_word_ids"]:
+            word = words[word_id]
+            options.append({
+                "id": option_ids_by_word[word_id],
+                "text": word["newari"],
+                "is_devanagari": True,
+                "romanization": word["roman"],
+                "meaning": word["english"],
+                "word_id": word_id,
+            })
+        blank_targets: dict[str, str] = {}
+        for line in source["dialogue"]:
+            rendered_line: dict[str, Any] = {
+                "id": line["id"],
+                "speaker": characters.get(line["speaker_id"], line["speaker_id"]),
+                "text": line.get("text", ""),
+            }
+            blank = line.get("blank")
+            if blank:
+                target = blank["target_word_id"]
+                blank_targets[blank["id"]] = option_ids_by_word[target]
+                rendered_line["blank"] = {
+                    "id": blank["id"],
+                    "hint_en": blank.get("hint_en", ""),
+                    "target_word_id": target,
+                }
+            dialogue_structure.append(rendered_line)
+        target_id = next(
+            (line["blank"]["target_word_id"] for line in source["dialogue"] if line.get("blank")),
+            None,
+        )
+        correct_answer_config = {"dialogue_answers": blank_targets}
     else:
         for index, option in enumerate(source["options"]):
             word_id = _word_id_for_option(option, words)
@@ -318,6 +408,12 @@ def _exercise_record(
             image_key = source["image_key"]
 
     content = dict(source)
+    if exercise_type == "dialogueComplete":
+        content["target_word_ids"] = list(dict.fromkeys(
+            line["blank"]["target_word_id"]
+            for line in source["dialogue"] if line.get("blank")
+        ))
+        content["target_word_id"] = target_id
     if exercise_type == "fillBlank":
         layout = dict(source["layout"])
         tile = dict(layout["tile"])
@@ -340,6 +436,7 @@ def _exercise_record(
             "dialogueComplete": "Complete the dialogue",
         }[exercise_type],
         prompt=prompt,
+        prompt_hint=source.get("scenario"),
         image_key=image_key,
         sequence=sequence,
         xp=int(source["xp"]),
@@ -351,7 +448,11 @@ def _exercise_record(
         correct_answer_config=correct_answer_config,
         word_tiles=word_tiles,
         dialogue_structure=dialogue_structure,
-        vocabulary_reference={"word_ids": [target_id]} if target_id else None,
+        vocabulary_reference=(
+            {"word_ids": content["target_word_ids"]}
+            if exercise_type == "dialogueComplete"
+            else ({"word_ids": [target_id]} if target_id else None)
+        ),
         content_data=content,
     )
 
@@ -470,7 +571,7 @@ def seed_curriculum(db: Session, course_id: str = "en_new") -> dict[str, int]:
                     exercise_data, lesson.id, sequence, words, image_by_word
                 )
                 for field in (
-                    "exercise_type", "instruction", "prompt", "image_key", "sequence",
+                    "exercise_type", "instruction", "prompt", "prompt_hint", "image_key", "sequence",
                     "xp", "options", "answer_id", "pairs", "newari_script",
                     "romanization", "word_tiles", "dialogue_structure",
                     "correct_answer_config", "vocabulary_reference", "content_data",

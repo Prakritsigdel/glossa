@@ -467,7 +467,7 @@ class BackendApi {
 
     final dialogueRaw = row['dialogue_structure'] as List?;
     final dialogueStructure = dialogueRaw
-        ?.map((raw) => raw as Map<String, dynamic>)
+        ?.map((raw) => Map<String, dynamic>.from(raw as Map))
         .toList();
 
     return Exercise(

@@ -37,6 +37,7 @@ class GameState {
   final int lastEarnedXp;
   final int lastXpMax;
   final List<Map<String, dynamic>> lastMissedVocabulary;
+  final List<Map<String, dynamic>> lastNewVocabulary;
   final Map<String, int> lastStatGains;
   final Map<String, int> lastHeroStats;
   final bool lastLevelUp;
@@ -77,6 +78,7 @@ class GameState {
     this.lastEarnedXp = 0,
     this.lastXpMax = 0,
     this.lastMissedVocabulary = const [],
+    this.lastNewVocabulary = const [],
     this.lastStatGains = const {},
     this.lastHeroStats = const {},
     this.lastLevelUp = false,
@@ -121,6 +123,7 @@ class GameState {
     int? lastEarnedXp,
     int? lastXpMax,
     List<Map<String, dynamic>>? lastMissedVocabulary,
+    List<Map<String, dynamic>>? lastNewVocabulary,
     Map<String, int>? lastStatGains,
     Map<String, int>? lastHeroStats,
     bool? lastLevelUp,
@@ -164,6 +167,7 @@ class GameState {
     lastEarnedXp: lastEarnedXp ?? this.lastEarnedXp,
     lastXpMax: lastXpMax ?? this.lastXpMax,
     lastMissedVocabulary: lastMissedVocabulary ?? this.lastMissedVocabulary,
+    lastNewVocabulary: lastNewVocabulary ?? this.lastNewVocabulary,
     lastStatGains: lastStatGains ?? this.lastStatGains,
     lastHeroStats: lastHeroStats ?? this.lastHeroStats,
     lastLevelUp: lastLevelUp ?? this.lastLevelUp,
@@ -449,6 +453,7 @@ class GameStateNotifier extends StateNotifier<GameState> {
     String? selectedOptionId,
     Map<String, String>? selectedPairs,
     List<String>? selectedTileIds,
+    Map<String, String>? selectedDialogueAnswers,
   }) async {
     final authGeneration = _authGeneration;
     final lessonId = state.activeLessonId;
@@ -463,6 +468,9 @@ class GameStateNotifier extends StateNotifier<GameState> {
     }
     if (selectedPairs != null) answer['selected_pairs'] = selectedPairs;
     if (selectedTileIds != null) answer['selected_tile_ids'] = selectedTileIds;
+    if (selectedDialogueAnswers != null) {
+      answer['selected_dialogue_answers'] = selectedDialogueAnswers;
+    }
     final correct = await api.checkAnswer(lessonId, answer);
     if (!_isCurrentSession(authGeneration)) {
       throw const BackendException(
@@ -488,6 +496,7 @@ class GameStateNotifier extends StateNotifier<GameState> {
     String? selectedOptionId,
     Map<String, String>? selectedPairs,
     List<String>? selectedTileIds,
+    Map<String, String>? selectedDialogueAnswers,
   }) async {
     final authGeneration = _authGeneration;
     final lessonId = state.activeLessonId;
@@ -509,6 +518,9 @@ class GameStateNotifier extends StateNotifier<GameState> {
     }
     if (selectedTileIds != null) {
       answer['selected_tile_ids'] = selectedTileIds;
+    }
+    if (selectedDialogueAnswers != null) {
+      answer['selected_dialogue_answers'] = selectedDialogueAnswers;
     }
     late final Map<String, dynamic> response;
     try {
@@ -662,6 +674,8 @@ class GameStateNotifier extends StateNotifier<GameState> {
       final xpMax = (result['xp_max'] as num?)?.toInt() ?? 0;
       final missed = (result['missed_vocabulary'] as List? ?? [])
           .cast<Map<String, dynamic>>();
+      final newVocabulary = (result['new_vocabulary'] as List? ?? [])
+          .cast<Map<String, dynamic>>();
       final exerciseResults = (result['results'] as List? ?? [])
           .cast<Map<String, dynamic>>();
       final statGains = (result['stat_gains'] as Map<String, dynamic>? ?? {})
@@ -698,6 +712,7 @@ class GameStateNotifier extends StateNotifier<GameState> {
           lastEarnedXp: earnedXp,
           lastXpMax: xpMax,
           lastMissedVocabulary: missed,
+          lastNewVocabulary: newVocabulary,
           lastMistakesCorrected:
               (result['mistakes_corrected'] as num?)?.toInt() ?? 0,
           lastMasteredExercises:
