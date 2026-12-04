@@ -9,18 +9,17 @@ import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
-/// DialogueComplete exercise: fill in the missing response line.
-///
-/// Shows a 2-3 line dialogue with one missing response. The learner selects
-/// from response options to complete the dialogue.
+/// Multi-blank English dialogue completed with words from the Newari curriculum.
 class DialogueCompleteContent extends ConsumerStatefulWidget {
   final Exercise exercise;
   final VoidCallback onComplete;
+  final bool review;
 
   const DialogueCompleteContent({
     super.key,
     required this.exercise,
     required this.onComplete,
+    this.review = false,
   });
 
   @override
@@ -30,241 +29,266 @@ class DialogueCompleteContent extends ConsumerStatefulWidget {
 
 class _DialogueCompleteContentState
     extends ConsumerState<DialogueCompleteContent> {
-  String? _selectedOptionId;
-  bool _submitted = false;
-  bool _isChecking = false;
-  bool? _isCorrect;
+  final Map<String, String> _selected = {};
+  Map<String, dynamic>? _result;
+  bool _checking = false;
+  String? _error;
 
-  Exercise get exercise => widget.exercise;
-  VoidCallback get onComplete => widget.onComplete;
-
-  List<Map<String, dynamic>> get _dialogue => exercise.dialogueStructure ?? [];
-  List<AnswerOption> get _options => exercise.options;
-
-  @override
-  void initState() {
-    super.initState();
+  List<Map<String, dynamic>> get _dialogue {
+    var blankCount = 0;
+    return (widget.exercise.dialogueStructure ?? const []).takeWhile((line) {
+      if (line['blank'] is Map) {
+        blankCount++;
+        return blankCount <= 1;
+      }
+      return blankCount < 1;
+    }).toList();
   }
 
-  void _selectOption(String id) {
-    if (_submitted || _isChecking) return;
+  List<Map<String, dynamic>> get _blanks => _dialogue
+      .where((line) => line['blank'] is Map)
+      .map((line) => Map<String, dynamic>.from(line['blank'] as Map))
+      .toList();
+
+  void _selectOption(String optionId) {
+    if (_result != null || _checking) return;
     setState(() {
-      _selectedOptionId = id;
+      final blankId = _blanks.first['id'].toString();
+      if (_selected[blankId] == optionId) {
+        _selected.remove(blankId);
+        return;
+      }
+      _selected[blankId] = optionId;
     });
   }
 
   Future<void> _submit() async {
-    if (_selectedOptionId == null || _isChecking) return;
-    setState(() => _isChecking = true);
-
-    bool correct;
-    try {
-      correct = await ref
-          .read(gameStateProvider.notifier)
-          .checkAnswer(exercise.id, selectedOptionId: _selectedOptionId);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
-      }
-      return;
-    } finally {
-      if (mounted) setState(() => _isChecking = false);
-    }
-
-    if (!mounted) return;
+    if (_checking || _selected.length != _blanks.length) return;
     setState(() {
-      _submitted = true;
-      _isCorrect = correct;
+      _checking = true;
+      _error = null;
     });
-
-    if (!correct) {
-      Future.delayed(const Duration(milliseconds: 900), () {
-        if (!mounted) return;
-        setState(() {
-          _selectedOptionId = null;
-          _submitted = false;
-          _isCorrect = null;
+    try {
+      final result = await ref
+          .read(gameStateProvider.notifier)
+          .submitExerciseAnswer(
+            widget.exercise.id,
+            review: widget.review,
+            selectedDialogueAnswers: Map<String, String>.from(_selected),
+          );
+      if (!mounted) return;
+      setState(() => _result = result);
+      if (result['correct'] == true) {
+        Future.delayed(const Duration(milliseconds: 700), () {
+          if (mounted) widget.onComplete();
         });
-      });
-    } else {
-      Future.delayed(const Duration(milliseconds: 600), () {
-        if (mounted) onComplete();
-      });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to check your answers.');
+    } finally {
+      if (mounted) setState(() => _checking = false);
     }
   }
 
-  static bool _containsDevanagari(String text) {
-    return text.contains(RegExp(r'[\u0900-\u097F]'));
+  AnswerOption? _findOption(String? id) {
+    if (id == null) return null;
+    for (final option in widget.exercise.options) {
+      if (option.id == id) return option;
+    }
+    return null;
   }
 
-  Widget _buildDialogueLine(Map<String, dynamic> line, int index) {
-    final isMissing = line['missing'] == true;
-    final speaker = line['speaker'] ?? '?';
-    final text = line['text'] ?? '';
+  Widget _buildLine(Map<String, dynamic> line, int blankNumber) {
+    final blank = line['blank'] is Map
+        ? Map<String, dynamic>.from(line['blank'] as Map)
+        : null;
+    final blankId = blank?['id']?.toString();
+    final selectedOption = blank == null
+        ? null
+        : _findOption(_selected[blankId]);
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: Spacing.md),
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: isMissing ? GlossaColors.creamPale : GlossaColors.white,
+        color: GlossaColors.white,
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
-        border: Border.all(
-          color: isMissing ? GlossaColors.yellowPrimary : GlossaColors.blueNavy,
-          width: isMissing ? 3 : 2,
-        ),
-        boxShadow: const [GlossaColors.hardCardShadow],
+        border: Border.all(color: GlossaColors.blueNavy, width: 2),
+        boxShadow: kLessonCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Spacing.sm,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: isMissing
-                      ? GlossaColors.yellowPrimary.withValues(alpha: 0.3)
-                      : GlossaColors.blueNavy.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(Spacing.cardRadius),
-                ),
-                child: Text(
-                  speaker.toUpperCase(),
-                  style: GlossaTypography.labelSmall.copyWith(
-                    color: isMissing
-                        ? GlossaColors.textDark
-                        : GlossaColors.blueNavy,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              if (isMissing) ...[
-                const SizedBox(width: Spacing.sm),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Spacing.sm,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: GlossaColors.redAction.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(Spacing.cardRadius),
-                  ),
-                  child: const Text(
-                    'MISSING',
-                    style: TextStyle(
-                      color: GlossaColors.redAction,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+          Text(
+            line['speaker']?.toString().toUpperCase() ?? '',
+            style: GlossaTypography.labelSmall.copyWith(
+              color: GlossaColors.blueNavy,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: Spacing.xs),
+          if (blank == null)
+            Text(
+              line['text']?.toString() ?? '',
+              style: GlossaTypography.bodyLarge,
+            )
+          else ...[
+            
+            const SizedBox(height: Spacing.xs),
+            SizedBox(
+              width: 240,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 40,
+                    child: Center(
+                      child: selectedOption == null
+                          ? Text(
+                              '',
+                              style: GlossaTypography.devanagariMedium.copyWith(
+                                color: GlossaColors.textSubtle,
+                                letterSpacing: 2,
+                              ),
+                            )
+                          : Text(
+                              selectedOption.text,
+                              textAlign: TextAlign.center,
+                              style: GlossaTypography.devanagariMedium,
+                            ),
                     ),
                   ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: Spacing.sm),
-          Text(
-            isMissing ? '___' : text,
-            style: _containsDevanagari(text)
-                ? GlossaTypography.devanagariMedium.copyWith(fontSize: 20)
-                : GlossaTypography.headlineSmall,
-          ),
-          if (!isMissing &&
-              line['romanization'] != null &&
-              line['romanization'].toString().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                line['romanization'],
-                style: GlossaTypography.bodySmall.copyWith(
-                  color: GlossaColors.textSubtle,
-                  fontStyle: FontStyle.italic,
-                ),
+                  Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: GlossaColors.blueNavy,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ],
               ),
             ),
+          ],
         ],
       ),
     );
   }
 
+  Widget _buildOptions() {
+    final correctAnswers =
+        _result?['correct_dialogue_answers'] as Map? ?? const {};
+    final correctIds = correctAnswers.values.map((id) => id.toString()).toSet();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 560 ? 3 : 2;
+        final options = widget.exercise.options;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var start = 0; start < options.length; start += columns)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Spacing.sm),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (
+                        var index = start;
+                        index < start + columns && index < options.length;
+                        index++
+                      ) ...[
+                        if (index > start) const SizedBox(width: Spacing.sm),
+                        Expanded(
+                          child: LessonAnswerCard(
+                            option: options[index],
+                            selected:
+                                _selected.containsValue(options[index].id) &&
+                                _result == null,
+                            correct:
+                                _result != null &&
+                                correctIds.contains(options[index].id),
+                            wrong:
+                                _result?['correct'] == false &&
+                                _selected.containsValue(options[index].id) &&
+                                !correctIds.contains(options[index].id),
+                            disabled: _result != null || _checking,
+                            showBadge: true,
+                            showRomanization: false,
+                            showMeaning: false,
+                            onTap: () => _selectOption(options[index].id),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
+    return LessonExerciseScaffold(
+      content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(exercise.instruction, style: GlossaTypography.headlineLarge),
-          const SizedBox(height: Spacing.md),
-
-          // Dialogue display
-          Text('Dialogue', style: GlossaTypography.headlineSmall),
+          Text(
+            widget.exercise.instruction,
+            style: GlossaTypography.headlineLarge,
+          ),
           const SizedBox(height: Spacing.md),
           ..._dialogue.asMap().entries.map((entry) {
-            return _buildDialogueLine(entry.value, entry.key);
+            final blankNumber =
+                _blanks.indexWhere(
+                  (blank) => blank['id'] == entry.value['blank']?['id'],
+                ) +
+                1;
+            return _buildLine(entry.value, blankNumber);
           }),
-          const SizedBox(height: Spacing.xxl),
-
-          // Response options
+          const SizedBox(height: Spacing.sm),
           Text(
-            'Select the missing response',
+            'How will the hero respond?',
             style: GlossaTypography.headlineSmall,
           ),
           const SizedBox(height: Spacing.md),
-          Wrap(
-            spacing: Spacing.md,
-            runSpacing: Spacing.md,
-            children: _options.map((opt) {
-              final isSelected = _selectedOptionId == opt.id;
-              return LessonAnswerCard(
-                option: opt,
-                selected: isSelected,
-                correct: _submitted && isSelected && _isCorrect == true,
-                wrong: _submitted && isSelected && _isCorrect == false,
-                disabled: _submitted || _isChecking,
-                onTap: () => _selectOption(opt.id),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: Spacing.xl),
-
-          // Action buttons
-          Row(
-            children: [
-              Expanded(
-                child: GlossaButton(
-                  label: 'Reset',
-                  style: GlossaButtonStyle.secondary,
-                  onPressed: _submitted || _isChecking
-                      ? null
-                      : () => setState(() {
-                          _selectedOptionId = null;
-                          _submitted = false;
-                          _isCorrect = null;
-                        }),
-                ),
-              ),
-              const SizedBox(width: Spacing.md),
-              Expanded(
-                child: GlossaButton(
-                  label: 'Check answer',
-                  loadingLabel: 'Checking...',
-                  style: GlossaButtonStyle.primary,
-                  onPressed:
-                      _selectedOptionId != null && !_submitted && !_isChecking
-                      ? _submit
-                      : null,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Spacing.lg),
-          if (_submitted && _isCorrect == true) ...[
-            const XpTipBanner(tip: 'Great dialogue response!'),
-          ],
+          _buildOptions(),
         ],
+      ),
+      actionError: _result == null ? _error : null,
+      feedback: _result?['correct'] == true
+          ? const XpTipBanner(tip: 'Great response!')
+          : _result?['correct'] == false
+          ? const LessonFeedbackBanner(
+              correct: false,
+              title: 'Check the highlighted answers',
+            )
+          : null,
+      actionButton: GlossaButton(
+        label: _result == null
+            ? 'Check answers'
+            : widget.review && _result!['correct'] == false
+            ? 'Try Again'
+            : 'Continue',
+        loadingLabel: 'Checking...',
+        isLoading: _checking,
+        style: _result == null
+            ? GlossaButtonStyle.primary
+            : GlossaButtonStyle.dark,
+        onPressed: _result == null
+            ? (_selected.length == _blanks.length && !_checking
+                  ? _submit
+                  : null)
+            : _result!['correct'] == false && widget.review
+            ? () => setState(() {
+                _selected.clear();
+                _result = null;
+                _error = null;
+              })
+            : widget.onComplete,
       ),
     );
   }

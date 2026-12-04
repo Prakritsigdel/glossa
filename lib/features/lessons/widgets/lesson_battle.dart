@@ -17,6 +17,357 @@ const List<BoxShadow> kLessonCardShadow = [
   BoxShadow(color: GlossaColors.blueNavy, offset: Offset(2, 3), blurRadius: 0),
 ];
 
+/// Battle and rematch HUD used throughout the lesson runner.
+class LessonBattleHud extends StatelessWidget {
+  const LessonBattleHud({
+    super.key,
+    required this.heroIndex,
+    required this.heroLevel,
+    required this.heroName,
+    required this.enemy,
+    required this.currentStep,
+    required this.totalSteps,
+    required this.exerciseXp,
+    required this.onLeave,
+    this.rematch = false,
+  });
+
+  final int heroIndex;
+  final int heroLevel;
+  final String heroName;
+  final LessonEnemy? enemy;
+  final int currentStep;
+  final int totalSteps;
+  final int exerciseXp;
+  final VoidCallback onLeave;
+  final bool rematch;
+
+  Widget _progressSegments() => Row(
+    children: [
+      for (var index = 0; index < totalSteps; index++) ...[
+        if (index > 0) const SizedBox(width: 4),
+        Expanded(
+          child: Container(
+            height: 15,
+            decoration: BoxDecoration(
+              color: index < currentStep
+                  ? GlossaColors.redAction
+                  : GlossaColors.white,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: GlossaColors.blueNavy, width: 2),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+
+  Widget _cloud(double width) => SizedBox(
+    width: width,
+    height: 24,
+    child: Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        Positioned(
+          bottom: 0,
+          child: Container(
+            width: width,
+            height: 12,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF4FF),
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: width * .24,
+          child: Container(
+            width: width * .46,
+            height: 17,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF4FF),
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _namePill(String label, {double width = 118}) => Container(
+    width: width,
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+    decoration: BoxDecoration(
+      color: GlossaColors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: GlossaColors.blueNavy, width: 2),
+    ),
+    child: Text(
+      label,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: GlossaTypography.labelSmall.copyWith(fontWeight: FontWeight.w800),
+    ),
+  );
+
+  Widget _arena() => AspectRatio(
+    aspectRatio: 1.5,
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        final spriteSize = width * (rematch ? .27 : .29);
+        final groundColor = rematch
+            ? GlossaColors.blueDeep
+            : GlossaColors.yellowPrimary;
+        return Container(
+          decoration: BoxDecoration(
+            color: rematch
+                ? GlossaColors.loadingBackground
+                : GlossaColors.blueBright,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
+            boxShadow: kLessonCardShadow,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(17),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: height * .25,
+                  child: ColoredBox(color: groundColor),
+                ),
+                if (!rematch) ...[
+                  Positioned(
+                    left: width * .05,
+                    top: height * .16,
+                    child: _cloud(width * .17),
+                  ),
+                  Positioned(
+                    right: width * .09,
+                    top: height * .26,
+                    child: _cloud(width * .15),
+                  ),
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: height * .17,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: List.generate(
+                        9,
+                        (_) => Container(
+                          width: 15,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE7B83D),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  for (final point in const [
+                    Offset(.08, .20),
+                    Offset(.47, .22),
+                    Offset(.84, .17),
+                    Offset(.62, .38),
+                    Offset(.16, .40),
+                  ])
+                    Positioned(
+                      left: width * point.dx,
+                      top: height * point.dy,
+                      child: const Icon(
+                        Icons.square_rounded,
+                        size: 5,
+                        color: GlossaColors.yellowPrimary,
+                      ),
+                    ),
+                ],
+                if (rematch) ...[
+                  Positioned(
+                    top: 10,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: GlossaColors.redAction,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: GlossaColors.blueNavy,
+                            width: 2,
+                          ),
+                        ),
+                        child: Text(
+                          'REMATCH',
+                          style: GlossaTypography.labelMedium.copyWith(
+                            color: GlossaColors.white,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Positioned(
+                    left: 12,
+                    top: 48,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.favorite,
+                          size: 18,
+                          color: GlossaColors.redAction,
+                        ),
+                        SizedBox(width: 3),
+                        Icon(
+                          Icons.favorite,
+                          size: 18,
+                          color: GlossaColors.redAction,
+                        ),
+                        SizedBox(width: 3),
+                        Icon(
+                          Icons.favorite,
+                          size: 18,
+                          color: Color(0xFFB9C5D4),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                Positioned(
+                  left: width * .10,
+                  bottom: height * .18,
+                  child: HeroAvatar(
+                    heroIndex: heroIndex,
+                    level: heroLevel,
+                    size: spriteSize,
+                    showBorder: false,
+                    backgroundColor: Colors.transparent,
+                    animateIdle: true,
+                  ),
+                ),
+                Positioned(
+                  right: width * .08,
+                  bottom: height * .18,
+                  child: enemy == null
+                      ? SizedBox(width: spriteSize, height: spriteSize)
+                      : LessonEnemyPortrait(enemy: enemy!, size: spriteSize),
+                ),
+                Positioned(
+                  left: width * .5 - 28,
+                  top: height * .40,
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: rematch
+                          ? GlossaColors.redAction
+                          : GlossaColors.yellowPrimary,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: GlossaColors.blueNavy,
+                        width: 3,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: GlossaColors.blueNavy,
+                          offset: Offset(2, 3),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      'VS',
+                      style: GlossaTypography.headlineSmall.copyWith(
+                        color: rematch
+                            ? GlossaColors.white
+                            : GlossaColors.blueNavy,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 10,
+                  bottom: 8,
+                  child: _namePill(
+                    '$heroName · Lv $heroLevel',
+                    width: width * .34,
+                  ),
+                ),
+                Positioned(
+                  right: 10,
+                  bottom: 8,
+                  child: _namePill(enemy?.name ?? 'Enemy', width: width * .34),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Row(
+        children: [
+          GestureDetector(
+            onTap: onLeave,
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: GlossaColors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
+              ),
+              child: const Icon(
+                Icons.close_rounded,
+                color: GlossaColors.blueNavy,
+                size: 30,
+              ),
+            ),
+          ),
+          const SizedBox(width: Spacing.sm),
+          Expanded(child: _progressSegments()),
+          const SizedBox(width: Spacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: GlossaColors.yellowPrimary,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: GlossaColors.blueNavy, width: 2),
+            ),
+            child: Text(
+              rematch ? '½ XP' : '+$exerciseXp XP',
+              style: GlossaTypography.labelSmall.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: Spacing.md),
+      _arena(),
+    ],
+  );
+}
+
 /// Shared hero-versus-enemy panel shown at the top of every lesson exercise.
 class LessonBattleIntroCard extends StatelessWidget {
   const LessonBattleIntroCard({
@@ -322,6 +673,8 @@ class LessonAnswerCard extends StatefulWidget {
     this.wrong = false,
     this.disabled = false,
     this.showBadge = true,
+    this.showRomanization = true,
+    this.showMeaning = true,
     required this.onTap,
   });
 
@@ -332,6 +685,8 @@ class LessonAnswerCard extends StatefulWidget {
   final bool wrong;
   final bool disabled;
   final bool showBadge;
+  final bool showRomanization;
+  final bool showMeaning;
   final VoidCallback onTap;
 
   @override
@@ -422,7 +777,8 @@ class _LessonAnswerCardState extends State<LessonAnswerCard> {
                               color: foreground,
                             ),
                     ),
-                    if (widget.option.isDevanagari &&
+                    if (widget.showRomanization &&
+                        widget.option.isDevanagari &&
                         widget.option.romanization != null)
                       Text(
                         widget.option.romanization!,
@@ -435,7 +791,8 @@ class _LessonAnswerCardState extends State<LessonAnswerCard> {
                           fontStyle: FontStyle.italic,
                         ),
                       ),
-                    if (widget.option.meaning != null &&
+                    if (widget.showMeaning &&
+                        widget.option.meaning != null &&
                         widget.option.meaning!.isNotEmpty)
                       Text(
                         widget.option.meaning!,
@@ -476,6 +833,7 @@ class LessonFeedbackBanner extends StatelessWidget {
     this.answer,
     this.mistakeNote,
     this.answerNewariOnly = false,
+    this.warning = false,
   });
 
   final bool correct;
@@ -483,21 +841,25 @@ class LessonFeedbackBanner extends StatelessWidget {
   final Map<String, dynamic>? answer;
   final String? mistakeNote;
   final bool answerNewariOnly;
+  final bool warning;
 
   @override
   Widget build(BuildContext context) {
     final pairs = answer?['pairs'] as List? ?? const [];
     final imageKey = answer?['image_key'] as String?;
+    final feedbackColor = correct
+        ? GlossaColors.successGreen
+        : warning
+        ? const Color(0xFFF28C00)
+        : GlossaColors.redAction;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: correct
-            ? GlossaColors.successGreen.withValues(alpha: 0.18)
-            : GlossaColors.redAction.withValues(alpha: 0.1),
+        color: feedbackColor.withValues(alpha: correct ? 0.18 : 0.12),
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
         border: Border.all(
-          color: correct ? GlossaColors.successGreen : GlossaColors.redAction,
+          color: feedbackColor,
           width: 2,
         ),
       ),
@@ -511,9 +873,7 @@ class LessonFeedbackBanner extends StatelessWidget {
                     ? Icons.emoji_events_rounded
                     : Icons.info_outline_rounded,
                 size: 20,
-                color: correct
-                    ? GlossaColors.successGreen
-                    : GlossaColors.redAction,
+                color: feedbackColor,
               ),
               const SizedBox(width: Spacing.xs),
               Expanded(
@@ -523,6 +883,8 @@ class LessonFeedbackBanner extends StatelessWidget {
                   style: GlossaTypography.headlineSmall.copyWith(
                     color: correct
                         ? GlossaColors.streakGreen
+                        : warning
+                        ? const Color(0xFF9A5500)
                         : GlossaColors.errorRed,
                   ),
                 ),

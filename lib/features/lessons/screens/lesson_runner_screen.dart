@@ -226,7 +226,8 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     }
 
     Exercise? exercise;
-    var exerciseProgress = 0.0;
+    var currentStep = 0;
+    var totalSteps = 0;
     if (gs.isReviewingMistakes) {
       final reviewId = gs.reviewQueue.isEmpty ? null : gs.reviewQueue.first;
       for (final item in gs.exercises) {
@@ -236,15 +237,24 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
         }
       }
       final completedReviews = gs.reviewTotalCount - gs.reviewQueue.length;
-      exerciseProgress = gs.reviewTotalCount == 0
-          ? 0
-          : (completedReviews + 1) / gs.reviewTotalCount;
+      totalSteps = gs.reviewTotalCount;
+      currentStep = completedReviews + 1;
     } else if (gs.currentExerciseIndex >= 0 &&
         gs.currentExerciseIndex < gs.exercises.length) {
       exercise = gs.exercises[gs.currentExerciseIndex];
-      exerciseProgress = (gs.currentExerciseIndex + 1) / gs.exercises.length;
+      totalSteps = gs.exercises.length;
+      currentStep = gs.currentExerciseIndex + 1;
     }
     if (exercise == null) {
+      if (_completing ||
+          _advancing ||
+          gs.needsCompletion ||
+          gs.lessonComplete) {
+        return const Scaffold(
+          backgroundColor: GlossaColors.creamBackground,
+          body: SafeArea(child: Center(child: CircularProgressIndicator())),
+        );
+      }
       return Scaffold(
         backgroundColor: GlossaColors.creamBackground,
         body: SafeArea(
@@ -255,10 +265,6 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
         ),
       );
     }
-
-    final earnedSoFar = gs.exercises.fold<int>(0, (total, item) {
-      return total + (gs.answers[item.id]?['correct'] == true ? item.xp : 0);
-    });
 
     return PopScope(
       canPop: false,
@@ -276,13 +282,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: Spacing.sm),
-                LessonTopBar(
-                  progress: exerciseProgress,
-                  earnedXp: earnedSoFar,
-                  onLeave: _showLeaveDialog,
-                ),
-                const SizedBox(height: Spacing.sm),
-                LessonBattleIntroCard(
+                LessonBattleHud(
                   heroIndex: gs.user.heroIndex,
                   heroLevel: gs.user.level,
                   heroName: gs.user.name,
@@ -291,6 +291,11 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                     isCheckpoint: lesson?.isCheckpoint ?? false,
                     isCapstone: lesson?.isCapstone ?? false,
                   ),
+                  currentStep: currentStep,
+                  totalSteps: totalSteps,
+                  exerciseXp: exercise.xp,
+                  rematch: gs.isReviewingMistakes,
+                  onLeave: _showLeaveDialog,
                 ),
                 const SizedBox(height: Spacing.md),
                 Expanded(
@@ -369,6 +374,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           key: ValueKey('${exercise.id}-${gameState.isReviewingMistakes}'),
           exercise: exercise,
           onComplete: onContinue,
+          review: gameState.isReviewingMistakes,
         );
     }
   }
@@ -435,9 +441,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
       case ExerciseType.dialogueComplete:
         if (exercise.options.isEmpty ||
             exercise.dialogueStructure == null ||
-            !exercise.dialogueStructure!.any(
-              (line) => line['missing'] == true,
-            )) {
+            !exercise.dialogueStructure!.any((line) => line['blank'] is Map)) {
           return 'The dialogue or its answer choices are missing.';
         }
         break;
@@ -1107,6 +1111,7 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
           ? null
           : LessonFeedbackBanner(
               correct: mistakes == 0,
+              warning: mistakes > 0,
               title: mistakes == 0
                   ? 'All pairs matched!'
                   : 'All pairs matched with $mistakes '

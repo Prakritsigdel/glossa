@@ -39,6 +39,7 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
   bool _submitted = false;
   bool _isChecking = false;
   bool? _isCorrect;
+  Map<String, dynamic>? _result;
 
   Exercise get exercise => widget.exercise;
   VoidCallback get onComplete => widget.onComplete;
@@ -99,6 +100,7 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
     setState(() {
       _submitted = true;
       _isCorrect = result['correct'] == true;
+      _result = result;
     });
   }
 
@@ -109,6 +111,7 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
       _submissionId = null;
       _submitted = false;
       _isCorrect = null;
+      _result = null;
     });
   }
 
@@ -306,7 +309,11 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
                   ? 'Correct!'
                   : review
                   ? 'Try another answer'
-                  : 'We’ll review this answer at the end.',
+                  : 'The correct answer:',
+              answer: _isCorrect == false
+                  ? (_result?['correct_answer'] as Map<String, dynamic>?)
+                  : null,
+              answerNewariOnly: true,
             )
           : null,
       actionButton: GlossaButton(
