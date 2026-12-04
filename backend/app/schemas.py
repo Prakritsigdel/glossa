@@ -160,6 +160,7 @@ class ExerciseOptionOut(BaseModel):
     image_key: str | None = None
     speaker: str | None = None
     romanization: str | None = None
+    meaning: str | None = None
 
 
 class ExerciseOut(BaseModel):

@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
-import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/xp_tip_banner.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -218,67 +218,13 @@ class _DialogueCompleteContentState
             runSpacing: Spacing.md,
             children: _options.map((opt) {
               final isSelected = _selectedOptionId == opt.id;
-              final isCorrectOpt =
-                  _submitted && isSelected && _isCorrect == true;
-              final isWrongSelection =
-                  _submitted && isSelected && _isCorrect == false;
-
-              Color bg = GlossaColors.white;
-              Color border = GlossaColors.blueNavy;
-              if (isCorrectOpt && _submitted) {
-                bg = const Color(0xFFDDF5E5);
-                border = GlossaColors.successGreen;
-              } else if (isWrongSelection) {
-                bg = GlossaColors.white;
-                border = GlossaColors.redAction;
-              } else if (isSelected) {
-                bg = GlossaColors.yellowPrimary;
-              }
-
-              return GestureDetector(
+              return LessonAnswerCard(
+                option: opt,
+                selected: isSelected,
+                correct: _submitted && isSelected && _isCorrect == true,
+                wrong: _submitted && isSelected && _isCorrect == false,
+                disabled: _submitted || _isChecking,
                 onTap: () => _selectOption(opt.id),
-                child: AnimatedContainer(
-                  duration: GlossaMotion.selection,
-                  curve: GlossaMotion.snappy,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(Spacing.cardRadius),
-                    border: Border.all(color: border, width: 2.5),
-                    boxShadow: const [GlossaColors.hardCardShadow],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        opt.text,
-                        style: opt.isDevanagari
-                            ? GlossaTypography.devanagariMedium.copyWith(
-                                fontSize: 16,
-                              )
-                            : GlossaTypography.labelMedium,
-                      ),
-                      if (opt.isDevanagari &&
-                          opt.romanization != null &&
-                          opt.romanization!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            opt.romanization!,
-                            style: GlossaTypography.bodySmall.copyWith(
-                              color: GlossaColors.textSubtle,
-                              fontSize: 10,
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
               );
             }).toList(),
           ),

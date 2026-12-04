@@ -17,6 +17,83 @@ const List<BoxShadow> kLessonCardShadow = [
   BoxShadow(color: GlossaColors.blueNavy, offset: Offset(2, 3), blurRadius: 0),
 ];
 
+/// Shared hero-versus-enemy panel shown at the top of every lesson exercise.
+class LessonBattleIntroCard extends StatelessWidget {
+  const LessonBattleIntroCard({
+    super.key,
+    required this.heroIndex,
+    required this.heroLevel,
+    required this.heroName,
+    required this.enemy,
+  });
+
+  final int heroIndex;
+  final int heroLevel;
+  final String heroName;
+  final LessonEnemy? enemy;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: Spacing.sm, vertical: 8),
+    decoration: BoxDecoration(
+      color: GlossaColors.yellowPrimary,
+      borderRadius: BorderRadius.circular(Spacing.cardRadius),
+      border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
+      boxShadow: kLessonCardShadow,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HeroAvatar(
+                heroIndex: heroIndex,
+                level: heroLevel,
+                size: 50,
+                showBorder: false,
+                backgroundColor: Colors.transparent,
+                animateIdle: true,
+              ),
+              Text(
+                heroName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GlossaTypography.labelSmall,
+              ),
+            ],
+          ),
+        ),
+        Text(
+          'VS',
+          style: GlossaTypography.headlineMedium.copyWith(
+            color: GlossaColors.blueNavy,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (enemy == null)
+                const SizedBox(width: 50, height: 50)
+              else
+                LessonEnemyPortrait(enemy: enemy!, size: 50),
+              Text(
+                enemy?.name ?? 'Enemy',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GlossaTypography.labelSmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Top bar of the lesson screen: leave button, animated progress and XP.
 class LessonTopBar extends StatelessWidget {
   const LessonTopBar({
@@ -234,11 +311,7 @@ class LessonExerciseScaffold extends StatelessWidget {
   }
 }
 
-/// Selectable answer card shared by every single-choice exercise format.
-///
-/// Shows a clear yellow selection highlight, green/red outcome borders with
-/// a check/close badge, and supports Devanagari text, romanization and
-/// illustration options.
+/// Selectable answer card shared by lesson exercise formats.
 class LessonAnswerCard extends StatefulWidget {
   const LessonAnswerCard({
     super.key,
@@ -271,13 +344,25 @@ class _LessonAnswerCardState extends State<LessonAnswerCard> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = GlossaMotion.shouldReduceMotion(context);
-    final stateColor = widget.correct
-        ? GlossaColors.successGreen
-        : widget.wrong
+    final stateColor = widget.wrong
         ? GlossaColors.redAction
-        : widget.selected
-        ? GlossaColors.blueDeep
         : GlossaColors.blueNavy;
+    final background = widget.wrong
+        ? GlossaColors.redAction
+        : widget.correct
+        ? GlossaColors.blueDeep
+        : widget.selected
+        ? GlossaColors.yellowPrimary
+        : GlossaColors.white;
+    final foreground = widget.wrong
+        ? GlossaColors.white
+        : widget.correct
+        ? GlossaColors.yellowPrimary
+        : widget.selected
+        ? GlossaColors.textDark
+        : GlossaColors.blueNavy;
+    final showResultBadge =
+        widget.showBadge && (widget.correct || widget.wrong);
 
     return GestureDetector(
       onTapDown: widget.disabled || widget.ghost
@@ -292,75 +377,88 @@ class _LessonAnswerCardState extends State<LessonAnswerCard> {
         scale: _pressed ? 0.96 : 1,
         duration: GlossaMotion.buttonPress,
         curve: GlossaMotion.snappy,
-        child: AnimatedOpacity(
-          // Faded but clearly readable while the word sits in the blank.
-          opacity: widget.ghost ? 0.55 : 1,
+        child: AnimatedContainer(
           duration: GlossaMotion.selection,
-          child: AnimatedContainer(
-            duration: GlossaMotion.selection,
-            curve: GlossaMotion.snappy,
-            constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Spacing.sm,
-              vertical: Spacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: widget.selected || widget.correct
-                  ? GlossaColors.yellowPrimary
-                  : GlossaColors.white,
-              borderRadius: BorderRadius.circular(Spacing.cardRadius),
-              border: Border.all(color: stateColor, width: 2.5),
-              boxShadow: kLessonCardShadow,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (SimpleIllustration.supports(widget.option.imageKey))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: SimpleIllustration(
-                      imageKey: widget.option.imageKey!,
-                      size: 60,
+          curve: GlossaMotion.snappy,
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Spacing.sm,
+            vertical: Spacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(Spacing.cardRadius),
+            border: Border.all(color: stateColor, width: 2.5),
+            boxShadow: kLessonCardShadow,
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(right: showResultBadge ? 24 : 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (SimpleIllustration.supports(widget.option.imageKey))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: SimpleIllustration(
+                          imageKey: widget.option.imageKey!,
+                          size: 60,
+                        ),
+                      ),
+                    Text(
+                      widget.option.text,
+                      textAlign: TextAlign.center,
+                      softWrap: true,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: widget.option.isDevanagari
+                          ? GlossaTypography.devanagariSmall.copyWith(
+                              color: foreground,
+                            )
+                          : GlossaTypography.labelMedium.copyWith(
+                              color: foreground,
+                            ),
                     ),
-                  ),
-                Text(
-                  widget.option.text,
-                  textAlign: TextAlign.center,
-                  softWrap: true,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: widget.option.isDevanagari
-                      ? GlossaTypography.devanagariSmall
-                      : GlossaTypography.labelMedium,
+                    if (widget.option.isDevanagari &&
+                        widget.option.romanization != null)
+                      Text(
+                        widget.option.romanization!,
+                        textAlign: TextAlign.center,
+                        softWrap: true,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GlossaTypography.bodySmall.copyWith(
+                          color: foreground,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    if (widget.option.meaning != null &&
+                        widget.option.meaning!.isNotEmpty)
+                      Text(
+                        widget.option.meaning!,
+                        textAlign: TextAlign.center,
+                        style: GlossaTypography.bodySmall.copyWith(
+                          color: foreground,
+                        ),
+                      ),
+                  ],
                 ),
-                if (widget.option.isDevanagari &&
-                    widget.option.romanization != null)
-                  Text(
-                    widget.option.romanization!,
-                    textAlign: TextAlign.center,
-                    softWrap: true,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GlossaTypography.bodySmall.copyWith(
-                      fontStyle: FontStyle.italic,
-                    ),
+              ),
+              if (showResultBadge)
+                Positioned(
+                  right: 0,
+                  child: Icon(
+                    widget.correct
+                        ? Icons.check_circle_rounded
+                        : Icons.cancel_rounded,
+                    size: 18,
+                    color: foreground,
                   ),
-                if (widget.showBadge && (widget.correct || widget.wrong))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Icon(
-                      widget.correct
-                          ? Icons.check_circle_rounded
-                          : Icons.cancel_rounded,
-                      size: 18,
-                      color: widget.correct
-                          ? GlossaColors.successGreen
-                          : GlossaColors.redAction,
-                    ),
-                  ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
@@ -377,12 +475,14 @@ class LessonFeedbackBanner extends StatelessWidget {
     this.title,
     this.answer,
     this.mistakeNote,
+    this.answerNewariOnly = false,
   });
 
   final bool correct;
   final String? title;
   final Map<String, dynamic>? answer;
   final String? mistakeNote;
+  final bool answerNewariOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -439,14 +539,14 @@ class LessonFeedbackBanner extends StatelessWidget {
           ],
           if (answer != null && pairs.isEmpty) ...[
             const SizedBox(height: Spacing.sm),
-            if (SimpleIllustration.supports(imageKey))
+            if (!answerNewariOnly && SimpleIllustration.supports(imageKey))
               SimpleIllustration(imageKey: imageKey!, size: 56),
             Text(
               answer!['newari']?.toString() ?? '',
               softWrap: true,
               style: GlossaTypography.devanagariMedium,
             ),
-            if (answer!['romanization'] is String)
+            if (!answerNewariOnly && answer!['romanization'] is String)
               Text(
                 answer!['romanization'] as String,
                 softWrap: true,
@@ -454,7 +554,8 @@ class LessonFeedbackBanner extends StatelessWidget {
                   fontStyle: FontStyle.italic,
                 ),
               ),
-            Text(answer!['english']?.toString() ?? '', softWrap: true),
+            if (!answerNewariOnly)
+              Text(answer!['english']?.toString() ?? '', softWrap: true),
           ],
           for (final pair in pairs)
             Padding(

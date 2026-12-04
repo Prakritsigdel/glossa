@@ -232,6 +232,7 @@ class AnswerOption {
   final String? imageKey;
   final bool isDevanagari;
   final String? romanization;
+  final String? meaning;
 
   const AnswerOption({
     required this.id,
@@ -239,5 +240,6 @@ class AnswerOption {
     this.imageKey,
     this.isDevanagari = false,
     this.romanization,
+    this.meaning,
   });
 }

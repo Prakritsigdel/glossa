@@ -5,7 +5,8 @@ import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
 import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
-import 'package:glossa_app/core/widgets/xp_tip_banner.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -18,11 +19,13 @@ import 'package:glossa_app/shared/providers/game_state_provider.dart';
 class TranslateContent extends ConsumerStatefulWidget {
   final Exercise exercise;
   final VoidCallback onComplete;
+  final bool review;
 
   const TranslateContent({
     super.key,
     required this.exercise,
     required this.onComplete,
+    this.review = false,
   });
 
   @override
@@ -32,16 +35,16 @@ class TranslateContent extends ConsumerStatefulWidget {
 class _TranslateContentState extends ConsumerState<TranslateContent> {
   final List<String> _selectedTileIds = [];
   final Set<String> _selectedTileIdSet = {};
+  String? _submissionId;
   bool _submitted = false;
   bool _isChecking = false;
   bool? _isCorrect;
 
   Exercise get exercise => widget.exercise;
   VoidCallback get onComplete => widget.onComplete;
+  bool get review => widget.review;
 
   List<AnswerOption> get _availableTiles => exercise.wordTiles;
-  List<AnswerOption> get _selectedTiles =>
-      _availableTiles.where((t) => _selectedTileIdSet.contains(t.id)).toList();
 
   void _toggleTile(String tileId) {
     if (_submitted || _isChecking) return;
@@ -56,25 +59,30 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
     });
   }
 
-  void _reset() {
-    setState(() {
-      _selectedTileIds.clear();
-      _selectedTileIdSet.clear();
-      _submitted = false;
-      _isCorrect = null;
-    });
+  void _handleAttack() {
+    if (_submitted || _isChecking) return;
+    if (_selectedTileIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a word before attacking.')),
+      );
+      return;
+    }
+    _submit();
   }
 
   Future<void> _submit() async {
     if (_selectedTileIds.isEmpty || _isChecking) return;
     setState(() => _isChecking = true);
+    _submissionId ??= DateTime.now().microsecondsSinceEpoch.toString();
 
-    bool correct;
+    Map<String, dynamic> result;
     try {
-      correct = await ref
+      result = await ref
           .read(gameStateProvider.notifier)
-          .checkAnswer(
+          .submitExerciseAnswer(
             exercise.id,
+            submissionId: _submissionId,
+            review: review,
             selectedTileIds: List.from(_selectedTileIds),
           );
     } catch (error) {
@@ -90,33 +98,45 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
     if (!mounted) return;
     setState(() {
       _submitted = true;
-      _isCorrect = correct;
+      _isCorrect = result['correct'] == true;
     });
+  }
 
-    if (!correct) {
-      Future.delayed(const Duration(milliseconds: 900), () {
-        if (!mounted) return;
-        setState(() {
-          _selectedTileIds.clear();
-          _selectedTileIdSet.clear();
-          _submitted = false;
-          _isCorrect = null;
-        });
-      });
+  void _tryReviewAgain() {
+    setState(() {
+      _selectedTileIds.clear();
+      _selectedTileIdSet.clear();
+      _submissionId = null;
+      _submitted = false;
+      _isCorrect = null;
+    });
+  }
+
+  void _handleAction() {
+    if (!_submitted) {
+      _handleAttack();
+    } else if (review && _isCorrect != true) {
+      _tryReviewAgain();
     } else {
-      Future.delayed(const Duration(milliseconds: 600), () {
-        if (mounted) onComplete();
-      });
+      onComplete();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
+    final game = ref.watch(gameStateProvider);
+    final lesson = ref.watch(activeLessonProvider);
+    final enemy = LessonEnemy.forLesson(
+      game.activeLessonId,
+      isCheckpoint: lesson?.isCheckpoint ?? false,
+      isCapstone: lesson?.isCapstone ?? false,
+    );
+    final correct = _submitted && _isCorrect == true;
+    return LessonExerciseScaffold(
+      content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(exercise.instruction, style: GlossaTypography.headlineLarge),
+          Text('Translate the word', style: GlossaTypography.headlineLarge),
           const SizedBox(height: Spacing.md),
 
           // English prompt
@@ -144,68 +164,85 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
           const SizedBox(height: Spacing.xxl),
 
           // Newari word tiles
-          Text('Newari word tiles', style: GlossaTypography.headlineSmall),
+          Text(
+            'What will the hero choose?',
+            style: GlossaTypography.headlineSmall,
+          ),
           const SizedBox(height: Spacing.md),
           Wrap(
             spacing: Spacing.md,
             runSpacing: Spacing.md,
             children: _availableTiles.map((tile) {
               final isSelected = _selectedTileIdSet.contains(tile.id);
-              final tileIndex = _selectedTileIds.indexWhere(
-                (id) => id == tile.id,
-              );
-              final displayOrder = tileIndex >= 0 ? tileIndex + 1 : null;
 
-              Color bg = GlossaColors.white;
-              Color border = GlossaColors.blueNavy;
-              if (_submitted && _isCorrect == true && isSelected) {
-                bg = const Color(0xFFDDF5E5);
-                border = GlossaColors.successGreen;
-              } else if (_submitted && _isCorrect == false && isSelected) {
-                bg = GlossaColors.white;
-                border = GlossaColors.redAction;
-              } else if (isSelected) {
-                bg = GlossaColors.yellowPrimary;
-              }
+              final wrong = _submitted && _isCorrect == false && isSelected;
+              final matched = correct && isSelected;
+              final bg = wrong
+                  ? GlossaColors.redAction
+                  : matched
+                  ? GlossaColors.blueDeep
+                  : isSelected
+                  ? GlossaColors.yellowPrimary
+                  : GlossaColors.white;
+              final foreground = wrong
+                  ? GlossaColors.white
+                  : matched
+                  ? GlossaColors.yellowPrimary
+                  : GlossaColors.textDark;
+              final border = wrong
+                  ? GlossaColors.redAction
+                  : GlossaColors.blueNavy;
 
               return GestureDetector(
                 onTap: () => _toggleTile(tile.id),
                 child: AnimatedContainer(
                   duration: GlossaMotion.selection,
                   curve: GlossaMotion.snappy,
+                  constraints: const BoxConstraints(
+                    minWidth: 96,
+                    minHeight: 68,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Spacing.md,
+                    vertical: Spacing.sm,
+                  ),
                   decoration: BoxDecoration(
                     color: bg,
                     borderRadius: BorderRadius.circular(Spacing.cardRadius),
                     border: Border.all(color: border, width: 2.5),
                     boxShadow: const [GlossaColors.hardCardShadow],
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      if (displayOrder != null)
-                        Text(
-                          '$displayOrder',
-                          style: GlossaTypography.labelSmall.copyWith(
-                            color: GlossaColors.textSubtle,
-                            fontSize: 10,
-                          ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: matched ? 24 : 0,
                         ),
-                      Text(
-                        tile.text,
-                        style: tile.isDevanagari
-                            ? GlossaTypography.devanagariMedium.copyWith(
-                                fontSize: 20,
-                              )
-                            : GlossaTypography.headlineSmall,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              tile.text,
+                              style: tile.isDevanagari
+                                  ? GlossaTypography.devanagariMedium.copyWith(
+                                      fontSize: 20,
+                                      color: foreground,
+                                    )
+                                  : GlossaTypography.headlineSmall.copyWith(
+                                      color: foreground,
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
-                      if (tile.isDevanagari &&
-                          tile.romanization != null &&
-                          tile.romanization!.isNotEmpty)
-                        Text(
-                          tile.romanization!,
-                          style: GlossaTypography.bodySmall.copyWith(
-                            color: GlossaColors.textSubtle,
-                            fontSize: 10,
+                      if (matched)
+                        const Positioned(
+                          right: Spacing.xs,
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: 18,
+                            color: GlossaColors.yellowPrimary,
                           ),
                         ),
                     ],
@@ -216,69 +253,72 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
           ),
           const SizedBox(height: Spacing.xl),
 
-          // Selected answer preview
-          if (_selectedTiles.isNotEmpty) ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(Spacing.md),
-              decoration: BoxDecoration(
-                color: GlossaColors.creamPale,
-                borderRadius: BorderRadius.circular(Spacing.cardRadius),
-                border: Border.all(color: GlossaColors.blueNavy, width: 1),
-              ),
-              child: Wrap(
-                spacing: Spacing.sm,
-                runSpacing: Spacing.sm,
-                children: _selectedTiles.map((tile) {
-                  final idx = _selectedTileIds.indexOf(tile.id) + 1;
-                  return Chip(
-                    label: Text(
-                      '$idx. ${tile.text}',
-                      style: tile.isDevanagari
-                          ? GlossaTypography.devanagariSmall.copyWith(
-                              fontSize: 14,
-                            )
-                          : GlossaTypography.labelMedium,
-                    ),
-                    deleteIcon: const Icon(Icons.close, size: 18),
-                    onDeleted: () => _toggleTile(tile.id),
-                    backgroundColor: GlossaColors.white,
-                  );
-                }).toList(),
-              ),
+          const SizedBox(height: Spacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Spacing.sm,
+              vertical: 8,
             ),
-            const SizedBox(height: Spacing.md),
-          ],
-
-          // Action buttons
-          Row(
-            children: [
-              Expanded(
-                child: GlossaButton(
-                  label: 'Reset',
-                  style: GlossaButtonStyle.secondary,
-                  onPressed: _submitted || _isChecking ? null : _reset,
+            decoration: BoxDecoration(
+              color: GlossaColors.yellowPrimary,
+              borderRadius: BorderRadius.circular(Spacing.cardRadius),
+              border: Border.all(color: GlossaColors.blueNavy, width: 2),
+              boxShadow: kLessonCardShadow,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Spacing.sm,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GlossaColors.redAction,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: GlossaColors.blueNavy, width: 2),
+                  ),
+                  child: Text(
+                    '+${exercise.xp} XP',
+                    style: GlossaTypography.labelSmall.copyWith(
+                      color: GlossaColors.white,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: Spacing.md),
-              Expanded(
-                child: GlossaButton(
-                  label: 'Check answer',
-                  loadingLabel: 'Checking...',
-                  style: GlossaButtonStyle.primary,
-                  onPressed:
-                      _selectedTileIds.isNotEmpty && !_submitted && !_isChecking
-                      ? _submit
-                      : null,
+                const SizedBox(width: Spacing.sm),
+                Expanded(
+                  child: Text(
+                    'Every answer weakens ${enemy?.name ?? 'the enemy'}.',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GlossaTypography.bodySmall,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: Spacing.lg),
-          if (_submitted && _isCorrect == true) ...[
-            const XpTipBanner(tip: 'Correct! Well done.'),
-          ],
         ],
+      ),
+      feedback: _submitted
+          ? LessonFeedbackBanner(
+              correct: _isCorrect == true,
+              title: _isCorrect == true
+                  ? 'Correct!'
+                  : review
+                  ? 'Try another answer'
+                  : 'We’ll review this answer at the end.',
+            )
+          : null,
+      actionButton: GlossaButton(
+        label: !_submitted
+            ? 'Attack!'
+            : review && _isCorrect != true
+            ? 'Try Again'
+            : 'Continue',
+        loadingLabel: 'Checking...',
+        style: GlossaButtonStyle.dark,
+        onPressed: _handleAction,
+        isLoading: _isChecking,
       ),
     );
   }

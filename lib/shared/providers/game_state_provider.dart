@@ -435,6 +435,13 @@ class GameStateNotifier extends StateNotifier<GameState> {
     }
   }
 
+  Future<void> abandonCurrentLessonRun() async {
+    final lessonId = state.activeLessonId;
+    final runId = state.runId;
+    if (lessonId == null || runId == null) return;
+    await api.abandonLessonRun(lessonId, runId);
+  }
+
   /// Compatibility helper for legacy callers. Active gameplay uses
   /// [submitExerciseAnswer] so it can render final feedback and continue.
   Future<bool> checkAnswer(
@@ -810,6 +817,12 @@ ExerciseType _parseExerciseType(String? value) {
       return ExerciseType.pictureToWord;
     case 'wordToPicture':
       return ExerciseType.wordToPicture;
+    case 'translate':
+      return ExerciseType.translate;
+    case 'wordOrder':
+      return ExerciseType.wordOrder;
+    case 'dialogueComplete':
+      return ExerciseType.dialogueComplete;
     default:
       throw FormatException('Unsupported exercise type: $value');
   }

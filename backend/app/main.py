@@ -9,7 +9,7 @@ from copy import deepcopy
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 import jwt
@@ -148,6 +148,16 @@ def is_exercise_payload_valid(exercise: Exercise) -> bool:
                 if item.get("is_devanagari")
             )
         )
+    if exercise.exercise_type == "translate":
+        tiles = exercise.word_tiles or []
+        correct_sequence = (exercise.correct_answer_config or {}).get("correct_sequence", [])
+        tile_ids = {tile.get("id") for tile in tiles if isinstance(tile, dict)}
+        return (
+            len(tiles) >= 2
+            and bool(correct_sequence)
+            and set(correct_sequence).issubset(tile_ids)
+            and all(tile.get("romanization") for tile in tiles if tile.get("is_devanagari"))
+        )
     if len(options) < 2:
         return False
     correct_id = (exercise.correct_answer_config or {}).get("correct_option_id")
@@ -169,12 +179,21 @@ def is_exercise_payload_valid(exercise: Exercise) -> bool:
 
 def is_lesson_structurally_ready(db: Session, lesson: Lesson) -> bool:
     expected_count = (lesson.content_data or {}).get("exercise_count")
-    exercises = sorted(lesson.exercises or [], key=lambda item: item.sequence or 0)
+    exercises = _active_lesson_exercises(lesson)
     return bool(
         expected_count
         and len(exercises) == expected_count
         and all(is_exercise_payload_valid(exercise) for exercise in exercises)
     )
+
+
+def _active_lesson_exercises(lesson: Lesson) -> list[Exercise]:
+    """Return current source exercises while retaining superseded rows."""
+    exercises = sorted(
+        lesson.exercises or [], key=lambda item: (item.sequence or 0, item.id)
+    )
+    expected = (lesson.content_data or {}).get("exercise_count")
+    return exercises[:int(expected)] if expected is not None else exercises
 
 
 def _exercise_requires_domain(exercise: Exercise, domain: str) -> bool:
@@ -191,7 +210,7 @@ def is_lesson_publication_ready(db: Session, lesson: Lesson) -> bool:
         return False
     return not any(
         _exercise_requires_domain(exercise, "illustration")
-        for exercise in lesson.exercises
+        for exercise in _active_lesson_exercises(lesson)
     ) or lesson.illustration_verified
 
 
@@ -226,7 +245,10 @@ def lesson_publication_status(db: Session, lesson: Lesson) -> dict:
         blockers.append("curriculum_structure_incomplete")
     if not lesson.vocabulary_verified:
         blockers.append("vocabulary_not_verified")
-    if any(_exercise_requires_domain(exercise, "illustration") for exercise in lesson.exercises):
+    if any(
+        _exercise_requires_domain(exercise, "illustration")
+        for exercise in _active_lesson_exercises(lesson)
+    ):
         if not lesson.illustration_verified:
             blockers.append("illustration_not_verified")
     return {
@@ -579,7 +601,7 @@ def get_lessons(
             "passing_score": l.passing_score,
             "availability": _lesson_availability(db, user, l, lessons),
             "planned_exercise_count": (l.content_data or {}).get("exercise_count", 0),
-            "populated_exercise_count": len(l.exercises) if l.exercises else 0,
+            "populated_exercise_count": len(_active_lesson_exercises(l)),
             "content_environment": content_environment(),
             "provisional": not is_lesson_publication_ready(db, l),
         }
@@ -646,7 +668,7 @@ def get_exercises(
             detail=_lesson_not_playable_detail(),
         )
     exercises = []
-    for e in sorted(lesson.exercises, key=lambda x: (x.sequence or 0, x.id)):
+    for e in _active_lesson_exercises(lesson):
         # Build public option list (no correct-answer exposure)
         public_options = None
         if e.options:
@@ -658,6 +680,7 @@ def get_exercises(
                     image_key=opt.get("image_key"),
                     speaker=opt.get("speaker"),
                     romanization=opt.get("romanization"),
+                    meaning=opt.get("meaning"),
                 )
                 for opt in e.options
                 if isinstance(opt, dict)
@@ -723,7 +746,7 @@ def _lesson_run_state(
     *,
     resumed: bool,
 ) -> LessonRunStateOut:
-    exercises = sorted(lesson.exercises, key=lambda exercise: exercise.sequence or 0)
+    exercises = _active_lesson_exercises(lesson)
     submissions = list(
         db.scalars(
             select(ExerciseSubmission).where(
@@ -844,11 +867,31 @@ def start_lesson_run(
             .order_by(LessonRun.started_at.desc())
         ).all()
     )
-    active_run = next(
-        (run for run in active_runs if run.run_id not in completed_runs),
-        None,
-    )
-    resumed = active_run is not None
+    active_run = None
+    resumed = False
+    active_exercise_ids = {exercise.id for exercise in _active_lesson_exercises(lesson)}
+    for candidate in active_runs:
+        if candidate.run_id in completed_runs:
+            continue
+        candidate_state = _lesson_run_state(
+            db, lesson, candidate.run_id, user.id, resumed=True
+        )
+        # If every exercise and required correction is complete, preserve the
+        # run long enough to finish the completion request after an app restart.
+        if candidate_state.needs_completion and set(candidate_state.answered_exercise_ids) == active_exercise_ids:
+            active_run = candidate
+            resumed = True
+            break
+        # Partial answers are temporary session state, not lesson progress.
+        db.execute(
+            delete(ExerciseSubmission).where(
+                ExerciseSubmission.user_id == user.id,
+                ExerciseSubmission.lesson_id == lesson_id,
+                ExerciseSubmission.run_id == candidate.run_id,
+            )
+        )
+        db.delete(candidate)
+    db.flush()
     if active_run is None:
         active_run = LessonRun(
             run_id=uuid.uuid4().hex,
@@ -863,6 +906,38 @@ def start_lesson_run(
     return _lesson_run_state(
         db, lesson, run_id, user.id, resumed=resumed
     )
+
+
+@app.post("/api/v1/lessons/{lesson_id}/abandon")
+def abandon_lesson_run(
+    lesson_id: str,
+    payload: LessonAttemptIn,
+    db: Session = Depends(db_session),
+    user: User = Depends(current_user),
+):
+    """Discard an unfinished lesson run and its temporary answer records."""
+    run = db.get(LessonRun, payload.run_id)
+    if run is None:
+        return {"abandoned": False}
+    if run.user_id != user.id or run.lesson_id != lesson_id:
+        raise HTTPException(status_code=404, detail="Lesson run not found")
+    if db.scalar(
+        select(Attempt.id).where(
+            Attempt.user_id == user.id,
+            Attempt.idempotency_key == payload.run_id,
+        )
+    ) is not None:
+        return {"abandoned": False, "completed": True}
+    db.execute(
+        delete(ExerciseSubmission).where(
+            ExerciseSubmission.user_id == user.id,
+            ExerciseSubmission.lesson_id == lesson_id,
+            ExerciseSubmission.run_id == payload.run_id,
+        )
+    )
+    db.delete(run)
+    db.commit()
+    return {"abandoned": True}
 
 
 @app.get("/api/v1/lessons/{lesson_id}/runs/{run_id}/review-queue")
@@ -928,7 +1003,7 @@ def submit_attempt(
             detail=_lesson_not_playable_detail(),
         )
 
-    exercises = sorted(lesson.exercises, key=lambda exercise: exercise.sequence or 0)
+    exercises = _active_lesson_exercises(lesson)
     if not exercises:
         raise HTTPException(status_code=422, detail="Lesson has no exercises")
     existing = db.scalar(
@@ -1162,6 +1237,8 @@ def check_answer(
     )
     if lesson is None:
         raise HTTPException(status_code=404, detail="Lesson not found")
+    if exercise not in _active_lesson_exercises(lesson):
+        raise HTTPException(status_code=404, detail="Exercise not found")
     if not _is_active_curriculum_lesson(db, lesson):
         raise HTTPException(status_code=403, detail="Lesson is not available")
     availability = lesson_statuses(db, user).get(lesson_id)
@@ -1257,20 +1334,51 @@ def check_answer(
                     status_code=409,
                     detail="This exercise has already been corrected",
                 )
-            if (
-                answer.selected_option_id is None
-                or answer.selected_pairs is not None
-                or answer.selected_tile_ids is not None
-            ):
-                raise HTTPException(
-                    status_code=422,
-                    detail="Select exactly one review answer",
-                )
-            option_ids = {option["id"] for option in (exercise.options or [])}
-            if answer.selected_option_id not in option_ids:
-                raise HTTPException(status_code=422, detail="Unknown answer option")
-
-            is_correct = answer.selected_option_id == exercise.answer_id
+            if exercise.exercise_type in ("translate", "wordOrder"):
+                if (
+                    answer.selected_tile_ids is None
+                    or answer.selected_option_id is not None
+                    or answer.selected_pairs is not None
+                ):
+                    raise HTTPException(status_code=422, detail="Select word tiles")
+                tile_ids = {
+                    tile["id"]
+                    for tile in (exercise.word_tiles or [])
+                    if isinstance(tile, dict) and "id" in tile
+                }
+                if not answer.selected_tile_ids or any(
+                    tile_id not in tile_ids for tile_id in answer.selected_tile_ids
+                ):
+                    raise HTTPException(
+                        status_code=422, detail="Unknown or missing word tile"
+                    )
+                if len(answer.selected_tile_ids) != len(set(answer.selected_tile_ids)):
+                    raise HTTPException(
+                        status_code=422, detail="A word tile cannot be used twice"
+                    )
+                config = exercise.correct_answer_config or {}
+                correct_sequence = config.get("correct_sequence") or []
+                alternatives = config.get("alternative_sequences") or []
+                is_correct = answer.selected_tile_ids in [
+                    correct_sequence,
+                    *alternatives,
+                ]
+            else:
+                if (
+                    answer.selected_option_id is None
+                    or answer.selected_pairs is not None
+                    or answer.selected_tile_ids is not None
+                ):
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Select exactly one review answer",
+                    )
+                option_ids = {option["id"] for option in (exercise.options or [])}
+                if answer.selected_option_id not in option_ids:
+                    raise HTTPException(
+                        status_code=422, detail="Unknown answer option"
+                    )
+                is_correct = answer.selected_option_id == exercise.answer_id
             review_attempts = int(review_state.get("attempts", 0)) + 1
             review_state = {
                 **review_state,
@@ -1386,6 +1494,43 @@ def check_answer(
             "missed_word_ids": missed_ids,
             "mistake_count": mistake_count,
         }
+    elif exercise.exercise_type in ("translate", "wordOrder"):
+        if (
+            answer.selected_tile_ids is None
+            or answer.selected_option_id is not None
+            or answer.selected_pairs is not None
+        ):
+            raise HTTPException(status_code=422, detail="Select word tiles")
+        tile_ids = {
+            tile["id"]
+            for tile in (exercise.word_tiles or [])
+            if isinstance(tile, dict) and "id" in tile
+        }
+        if not answer.selected_tile_ids or any(
+            tile_id not in tile_ids for tile_id in answer.selected_tile_ids
+        ):
+            raise HTTPException(status_code=422, detail="Unknown or missing word tile")
+        if len(answer.selected_tile_ids) != len(set(answer.selected_tile_ids)):
+            raise HTTPException(status_code=422, detail="A word tile cannot be used twice")
+        config = exercise.correct_answer_config or {}
+        correct_sequence = config.get("correct_sequence") or []
+        alternative_sequences = config.get("alternative_sequences") or []
+        is_correct = answer.selected_tile_ids in [correct_sequence, *alternative_sequences]
+        target_word_id = (exercise.content_data or {}).get("target_word_id")
+        missed_ids = [] if is_correct or not target_word_id else [target_word_id]
+        response = {
+            "correct": is_correct,
+            "pair_correct": None,
+            "is_final": True,
+            "matched_pairs": {},
+            "xp_earned": exercise.xp if is_correct else 0,
+            "correct_answer": _correct_answer(exercise) if not is_correct else None,
+            "correct_option_id": None,
+            "missed_word_ids": missed_ids,
+            "mistake_count": 0,
+        }
+        matched_pairs = {}
+        finalized = True
     else:
         if answer.selected_option_id is None or answer.selected_pairs is not None:
             raise HTTPException(status_code=422, detail="Select exactly one answer")
@@ -1621,7 +1766,7 @@ def _get_town_map(db: Session, user: User, course_id: str) -> list[dict]:
             "passing_score": lesson.passing_score,
             "availability": availability,
             "planned_exercise_count": _planned_exercise_count_for_lesson(lesson),
-            "populated_exercise_count": len(lesson.exercises) if lesson.exercises else 0,
+            "populated_exercise_count": len(_active_lesson_exercises(lesson)),
             "content_environment": content_environment(),
             "provisional": not is_lesson_publication_ready(db, lesson),
         })

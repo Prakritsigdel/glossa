@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
-import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/xp_tip_banner.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -133,54 +133,13 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
             runSpacing: Spacing.md,
             children: _availableTiles.map((tile) {
               final alreadySelected = _selectedIdSet.contains(tile.id);
-              Color bg = alreadySelected
-                  ? const Color(0xFFDDF5E5)
-                  : GlossaColors.white;
-              Color border = alreadySelected
-                  ? GlossaColors.successGreen
-                  : GlossaColors.blueNavy;
-
-              return GestureDetector(
-                onTap: alreadySelected ? null : () => _addTile(tile.id),
-                child: AnimatedContainer(
-                  duration: GlossaMotion.selection,
-                  curve: GlossaMotion.snappy,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(Spacing.cardRadius),
-                    border: Border.all(color: border, width: 2.5),
-                    boxShadow: const [GlossaColors.hardCardShadow],
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          tile.text,
-                          style: tile.isDevanagari
-                              ? GlossaTypography.devanagariMedium.copyWith(
-                                  fontSize: 20,
-                                )
-                              : GlossaTypography.headlineSmall,
-                        ),
-                        if (tile.isDevanagari &&
-                            tile.romanization != null &&
-                            tile.romanization!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              tile.romanization!,
-                              style: GlossaTypography.bodySmall.copyWith(
-                                color: GlossaColors.textSubtle,
-                                fontStyle: FontStyle.italic,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+              return LessonAnswerCard(
+                option: tile,
+                selected: alreadySelected,
+                correct: _submitted && _isCorrect == true && alreadySelected,
+                wrong: _submitted && _isCorrect == false && alreadySelected,
+                disabled: _submitted || alreadySelected || _isChecking,
+                onTap: () => _addTile(tile.id),
               );
             }).toList(),
           ),

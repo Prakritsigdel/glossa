@@ -25,31 +25,31 @@ class LessonEnemy {
   static const Map<String, LessonEnemy> byLessonId = {
     // Unit 1 — Greetings.
     'L01': LessonEnemy(name: 'Green Slime', asset: AssetPaths.greenSlime),
-    'L02': LessonEnemy(name: 'Grumpy Goblin', asset: AssetPaths.grumpyGoblin),
+    'L02': LessonEnemy(name: 'Green Slime', asset: AssetPaths.greenSlime),
     'L03': LessonEnemy(name: 'Web Spider', asset: AssetPaths.webSpider),
     'L04': LessonEnemy(name: 'Night Bat', asset: AssetPaths.nightBat),
     'L05': LessonEnemy(name: 'Cyclops', asset: AssetPaths.cyclops),
     // Unit 2 — Family.
     'L06': LessonEnemy(name: 'Bone Skeleton', asset: AssetPaths.boneSkeleton),
-    'L07': LessonEnemy(name: 'Red Mushroom', asset: AssetPaths.redMushroom),
+    'L07': LessonEnemy(name: 'Bone Skeleton', asset: AssetPaths.boneSkeleton),
     'L08': LessonEnemy(name: 'Hungry Rat', asset: AssetPaths.hungryRat),
     'L09': LessonEnemy(name: 'Greedy Ghost', asset: AssetPaths.greedyGhost),
     'L10': LessonEnemy(name: 'Minotaur', asset: AssetPaths.minotaur),
     // Unit 3 — Numbers & Colors.
     'L11': LessonEnemy(name: 'Sand Scorpion', asset: AssetPaths.sandScorpion),
-    'L12': LessonEnemy(name: 'Little Imp', asset: AssetPaths.littleImp),
+    'L12': LessonEnemy(name: 'Sand Scorpion', asset: AssetPaths.sandScorpion),
     'L13': LessonEnemy(name: 'Green Slime', asset: AssetPaths.greenSlime),
     'L14': LessonEnemy(name: 'Grumpy Goblin', asset: AssetPaths.grumpyGoblin),
     'L15': LessonEnemy(name: 'Medusa', asset: AssetPaths.medusa),
     // Unit 4 — Food & Drinks.
     'L16': LessonEnemy(name: 'Web Spider', asset: AssetPaths.webSpider),
-    'L17': LessonEnemy(name: 'Night Bat', asset: AssetPaths.nightBat),
+    'L17': LessonEnemy(name: 'Web Spider', asset: AssetPaths.webSpider),
     'L18': LessonEnemy(name: 'Bone Skeleton', asset: AssetPaths.boneSkeleton),
     'L19': LessonEnemy(name: 'Red Mushroom', asset: AssetPaths.redMushroom),
     'L20': LessonEnemy(name: 'Hydra', asset: AssetPaths.hydra),
     // Unit 5 — Home & Routines.
     'L21': LessonEnemy(name: 'Hungry Rat', asset: AssetPaths.hungryRat),
-    'L22': LessonEnemy(name: 'Greedy Ghost', asset: AssetPaths.greedyGhost),
+    'L22': LessonEnemy(name: 'Hungry Rat', asset: AssetPaths.hungryRat),
     'L23': LessonEnemy(name: 'Sand Scorpion', asset: AssetPaths.sandScorpion),
     'L24': LessonEnemy(name: 'Little Imp', asset: AssetPaths.littleImp),
     'L25': LessonEnemy(name: 'Fog Titan', asset: AssetPaths.fogTitan),

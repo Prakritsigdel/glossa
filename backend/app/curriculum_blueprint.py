@@ -18,6 +18,8 @@ ACTIVE_EXERCISE_TYPES = {
     "fillBlank",
     "pictureToWord",
     "wordToPicture",
+    "translate",
+    "dialogueComplete",
 }
 SUPPORTED_ILLUSTRATION_KEYS = {"person", "house", "droplet", "bowl"}
 
@@ -94,6 +96,25 @@ def validate_curriculum(curriculum: dict[str, Any]) -> None:
                     raise ValueError(f"{exercise_id} references an unknown pair word")
                 if len(set(pair_word_ids)) != len(pair_word_ids):
                     raise ValueError(f"{exercise_id} contains duplicate pair words")
+            elif exercise["type"] == "translate":
+                tiles = exercise.get("word_tiles")
+                answer = exercise.get("correct_sequence")
+                if not isinstance(tiles, list) or not tiles or not isinstance(answer, list) or not answer:
+                    raise ValueError(f"{exercise_id} requires word tiles and a correct sequence")
+                tile_ids = {tile.get("id") for tile in tiles if isinstance(tile, dict)}
+                if not set(answer).issubset(tile_ids):
+                    raise ValueError(f"{exercise_id} references an unknown translation tile")
+            elif exercise["type"] == "dialogueComplete":
+                if not isinstance(exercise.get("dialogue_structure"), list) or not any(
+                    line.get("missing") is True for line in exercise["dialogue_structure"]
+                ):
+                    raise ValueError(f"{exercise_id} requires a missing dialogue line")
+                options = exercise.get("options")
+                answer_index = exercise.get("answer_index")
+                if not isinstance(options, list) or len(options) < 2 or not isinstance(answer_index, int) or not 0 <= answer_index < len(options):
+                    raise ValueError(f"{exercise_id} has invalid dialogue options")
+                if any(option.get("word_id") not in word_ids for option in options):
+                    raise ValueError(f"{exercise_id} references an unknown dialogue word")
             else:
                 options = exercise.get("options")
                 answer_index = exercise.get("answer_index")
@@ -187,6 +208,8 @@ def _exercise_record(
     target_id = source.get("target_word_id")
     target = words.get(target_id)
     options: list[dict[str, Any]] = []
+    word_tiles: list[dict[str, Any]] | None = None
+    dialogue_structure: list[dict[str, Any]] | None = None
     pairs: dict[str, str] = {}
     correct_answer_config: dict[str, Any] = {}
     image_key = source.get("image_key")
@@ -245,6 +268,35 @@ def _exercise_record(
         correct_answer_config = {
             "correct_option_id": options[source["answer_index"]]["id"]
         }
+    elif exercise_type in ("translate", "dialogueComplete"):
+        for index, option in enumerate(source.get("options", [])):
+            word = words[option["word_id"]]
+            options.append({
+                "id": f"{exercise_id}-O{index + 1}",
+                "text": word["newari"],
+                "is_devanagari": True,
+                "romanization": word["roman"],
+                "meaning": word["english"],
+                "word_id": word["id"],
+            })
+        correct_answer_config = {"correct_option_id": options[source["answer_index"]]["id"]}
+        if exercise_type == "translate":
+            target = words[target_id]
+            newari_script = target["newari"]
+            romanization = target["roman"]
+            word_tiles = []
+            for tile in source["word_tiles"]:
+                word = words[tile["word_id"]]
+                word_tiles.append({
+                    "id": f"{exercise_id}-{tile['id']}",
+                    "text": word["newari"],
+                    "is_devanagari": True,
+                    "romanization": word["roman"],
+                    "word_id": word["id"],
+                })
+            correct_answer_config = {"correct_sequence": [f"{exercise_id}-{tile_id}" for tile_id in source["correct_sequence"]]}
+        else:
+            dialogue_structure = source["dialogue_structure"]
     else:
         for index, option in enumerate(source["options"]):
             word_id = _word_id_for_option(option, words)
@@ -284,6 +336,8 @@ def _exercise_record(
             "fillBlank": "Fill in the blank",
             "pictureToWord": "Name the picture",
             "wordToPicture": "Pick the picture",
+            "translate": "Translate the word to Newari",
+            "dialogueComplete": "Complete the dialogue",
         }[exercise_type],
         prompt=prompt,
         image_key=image_key,
@@ -295,6 +349,8 @@ def _exercise_record(
         newari_script=newari_script,
         romanization=romanization,
         correct_answer_config=correct_answer_config,
+        word_tiles=word_tiles,
+        dialogue_structure=dialogue_structure,
         vocabulary_reference={"word_ids": [target_id]} if target_id else None,
         content_data=content,
     )
@@ -392,15 +448,8 @@ def seed_curriculum(db: Session, course_id: str = "en_new") -> dict[str, int]:
                 if key != "exercises"
             }
 
-        existing_ids = set(
-            db.scalars(select(Exercise.id).where(Exercise.lesson_id == lesson.id)).all()
-        )
-        expected_ids = {exercise["id"] for exercise in lesson_data["exercises"]}
-        if existing_ids - expected_ids:
-            raise ValueError(
-                f"{lesson.id} has stored exercises absent from the source JSON; "
-                "refusing to delete historical exercise records"
-            )
+        # Preserve older exercise rows and their submissions. Runtime views
+        # expose only the expected sequence for the current curriculum.
         for sequence, exercise_data in enumerate(lesson_data["exercises"], start=1):
             exercise = db.get(Exercise, exercise_data["id"])
             if exercise is not None and (
@@ -423,8 +472,8 @@ def seed_curriculum(db: Session, course_id: str = "en_new") -> dict[str, int]:
                 for field in (
                     "exercise_type", "instruction", "prompt", "image_key", "sequence",
                     "xp", "options", "answer_id", "pairs", "newari_script",
-                    "romanization", "correct_answer_config", "vocabulary_reference",
-                    "content_data",
+                    "romanization", "word_tiles", "dialogue_structure",
+                    "correct_answer_config", "vocabulary_reference", "content_data",
                 ):
                     setattr(exercise, field, getattr(rebuilt, field))
 
@@ -458,4 +507,6 @@ def active_lesson_ids() -> list[str]:
 
 
 def exercise_count(lesson: Lesson) -> int:
-    return len(lesson.exercises or [])
+    expected = (lesson.content_data or {}).get("exercise_count")
+    ordered = sorted(lesson.exercises or [], key=lambda item: item.sequence or 0)
+    return min(int(expected), len(ordered)) if expected is not None else len(ordered)
