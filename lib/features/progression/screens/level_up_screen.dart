@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,15 +7,11 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
-import 'package:glossa_app/core/motion/glossa_motion.dart';
-import 'package:glossa_app/core/motion/motion_widgets.dart';
-import 'package:glossa_app/core/widgets/glossa_button.dart';
-import 'package:glossa_app/core/widgets/greek_key_border.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
-import 'package:glossa_app/core/widgets/progress_bar.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
+import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
-/// Lesson complete / level-up celebration screen with particle fireworks and animated progression.
 class LevelUpScreen extends ConsumerStatefulWidget {
   const LevelUpScreen({super.key});
 
@@ -21,40 +19,52 @@ class LevelUpScreen extends ConsumerStatefulWidget {
   ConsumerState<LevelUpScreen> createState() => _LevelUpScreenState();
 }
 
-class _LevelUpScreenState extends ConsumerState<LevelUpScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _celebrationController;
-  late Animation<double> _titleScale;
+class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
   bool _navigating = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _celebrationController = AnimationController(
-      vsync: this,
-      duration: GlossaMotion.celebration,
-    )..forward();
-
-    _titleScale = Tween<double>(begin: 0.7, end: 1.0).animate(
-      CurvedAnimation(parent: _celebrationController, curve: Curves.elasticOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _celebrationController.dispose();
-    super.dispose();
+  Future<void> _continue(GameState gs) async {
+    if (_navigating) return;
+    setState(() => _navigating = true);
+    final router = GoRouter.of(context);
+    final notifier = ref.read(gameStateProvider.notifier);
+    if (gs.lastPassed &&
+        gs.lastLevelUp &&
+        heroSpriteAsset(gs.user.heroIndex, gs.lastOldLevel) !=
+            heroSpriteAsset(gs.user.heroIndex, gs.lastNewLevel)) {
+      router.go(AppRoutes.heroUpgrade);
+      return;
+    }
+    if (!gs.lastPassed && gs.activeLessonId != null) {
+      await notifier.startLesson(gs.activeLessonId!);
+      if (!mounted) return;
+      router.go(AppRoutes.battleLoading);
+    } else {
+      notifier.resetLesson();
+      if (mounted) router.go(AppRoutes.townLoading);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
     final user = gs.user;
-    final activeLessons = gs.lessons
-        .where((lesson) => lesson.id == gs.activeLessonId)
-        .toList();
-    final isCheckpoint =
-        activeLessons.isNotEmpty && activeLessons.first.isCheckpoint;
+    Lesson? lesson;
+    for (final candidate in gs.lessons) {
+      if (candidate.id == gs.activeLessonId) {
+        lesson = candidate;
+        break;
+      }
+    }
+    final enemy = LessonEnemy.forLesson(
+      gs.activeLessonId,
+      isCheckpoint: lesson?.isCheckpoint ?? false,
+      isCapstone: lesson?.isCapstone ?? false,
+    );
+    final accuracy = (gs.lastScore * 100).round();
+    final xpProgress = user.xpToNextLevel <= 0
+        ? 0.0
+        : (user.xpInLevel / user.xpToNextLevel).clamp(0.0, 1.0);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -70,292 +80,96 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen>
           bottom: true,
           child: Column(
             children: [
+              SizedBox(height: MediaQuery.of(context).padding.top),
               Expanded(
                 child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Spacing.pagePadding,
+                    Spacing.lg,
+                    Spacing.pagePadding,
+                    Spacing.lg,
+                  ),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(
-                        height:
-                            MediaQuery.of(context).padding.top + Spacing.xxl,
-                      ),
-
-                      // ─── Yellow arch with hero + particle bursts ──
-                      SizedBox(
-                        width: 240,
-                        height: 220,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            const CelebrationParticles(size: 240),
-                            Container(
-                              width: 180,
-                              height: 200,
-                              decoration: BoxDecoration(
-                                color: GlossaColors.yellowPrimary,
-                                borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(90),
-                                  topRight: Radius.circular(90),
-                                  bottomLeft: Radius.circular(20),
-                                  bottomRight: Radius.circular(20),
-                                ),
-                                border: Border.all(
-                                  color: GlossaColors.blueNavy,
-                                  width: 3,
-                                ),
-                                boxShadow: const [GlossaColors.hardCardShadow],
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  HeroAvatarLarge(
-                                    heroIndex: user.heroIndex,
-                                    level: user.level,
-                                    size: 110,
-                                    animateIdle: true,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: Spacing.xl),
-
-                      // ─── LEVEL UP! (Bouncing Elastic Entrance) ──
-                      ScaleTransition(
-                        scale: _titleScale,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Spacing.pagePadding,
-                          ),
-                          child: Text(
-                            !gs.lastPassed
-                                ? 'CHECKPOINT NOT PASSED'
-                                : isCheckpoint
-                                ? 'CHECKPOINT PASSED'
-                                : 'LESSON COMPLETE',
-                            textAlign: TextAlign.center,
-                            softWrap: true,
-                            style: GlossaTypography.displayLarge.copyWith(
-                              color: GlossaColors.yellowPrimary,
-                              fontSize: 36,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: Spacing.sm),
                       Text(
-                        'Lv ${user.level} ${user.levelTitle}',
-                        style: GlossaTypography.headlineMedium.copyWith(
-                          color: GlossaColors.white,
-                        ),
-                      ),
-                      const SizedBox(height: Spacing.sm),
-                      Text(
-                        '${gs.lastCorrectAnswers}/${gs.lastTotalQuestions} correct · ${(gs.lastScore * 100).toStringAsFixed(0)}% accuracy${isCheckpoint ? ' · ${gs.lastPassingThreshold}% required' : ''}${gs.lastAlreadyCompleted ? ' · Replay' : ''}',
+                        gs.lastPassed ? 'Lesson complete!' : 'Try again!',
                         textAlign: TextAlign.center,
+                        style: GlossaTypography.displaySmall.copyWith(
+                          color: GlossaColors.creamPale,
+                          fontSize: 36,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: Spacing.xs),
+                      Text(
+                        '${lesson?.unitTitle ?? lesson?.subtitle ?? 'Lesson'} · ${lesson?.title ?? ''}',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GlossaTypography.bodyMedium.copyWith(
-                          color: GlossaColors.white,
+                          color: GlossaColors.creamPale,
                         ),
                       ),
-                      Text(
-                        'First attempt: ${gs.lastCorrectAnswers} correct · ${gs.lastTotalQuestions - gs.lastCorrectAnswers} incorrect',
-                        textAlign: TextAlign.center,
-                        style: GlossaTypography.bodySmall.copyWith(
-                          color: GlossaColors.white.withValues(alpha: 0.8),
-                        ),
+                      const SizedBox(height: Spacing.lg),
+                      _BattleCompleteCard(
+                        heroIndex: user.heroIndex,
+                        heroLevel: user.level,
+                        enemy: enemy,
+                        enemyDefeated: gs.lastPassed,
                       ),
-                      const SizedBox(height: Spacing.xl),
-
-                      // ─── XP progress ───────────────────
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Spacing.pagePadding * 2,
-                        ),
-                        child: Column(
-                          children: [
-                            XpProgressBar(
-                              currentXP: user.xpInLevel,
-                              maxXP: user.xpToNextLevel,
-                              labelColor: GlossaColors.white,
+                      const SizedBox(height: Spacing.lg),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _MetricCard(
+                              title: 'XP earned',
+                              value: '+${gs.lastEarnedXp}',
+                              detail: 'of ${gs.lastXpMax} max',
                             ),
-                            const SizedBox(height: Spacing.sm),
-                            Text(
-                              'To level ${user.level + 1} · ${user.xp} total XP',
-                              style: GlossaTypography.bodySmall.copyWith(
-                                color: GlossaColors.white.withValues(
-                                  alpha: 0.8,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: Spacing.xxl),
-
-                      // ─── Stat cards ────────────────────
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Spacing.pagePadding,
-                        ),
-                        child: Row(
-                          children: [
-                            _StatCard(
-                              value: '+${gs.lastXpEarned}',
-                              label: 'XP credited',
-                              color: GlossaColors.yellowPrimary,
-                            ),
-                            const SizedBox(width: Spacing.md),
-                            _StatCard(
+                          ),
+                          const SizedBox(width: Spacing.sm),
+                          Expanded(
+                            child: _MetricCard(
+                              title: 'Correct',
                               value:
-                                  '${gs.lastCorrectAnswers}/${gs.lastTotalQuestions}',
-                              label: 'Correct',
-                              color: GlossaColors.successGreen,
+                                  '${gs.lastCorrectAnswers} / ${gs.lastTotalQuestions}',
+                              detail: '$accuracy% accuracy',
                             ),
-                            const SizedBox(width: Spacing.md),
-                            _StatCard(
-                              value: '🔥',
-                              label: '${user.streak}d streak',
-                              color: GlossaColors.redAction,
+                          ),
+                          const SizedBox(width: Spacing.sm),
+                          Expanded(
+                            child: _MetricCard(
+                              title: 'Streak',
+                              value: '${user.streak}',
+                              detail: 'day streak',
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: Spacing.md),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Spacing.pagePadding,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'XP earned: ${gs.lastEarnedXp} / ${gs.lastXpMax}',
-                              style: GlossaTypography.bodyMedium.copyWith(
-                                color: GlossaColors.white,
-                              ),
-                            ),
-                            const SizedBox(height: Spacing.xs),
-                            Text(
-                              'Credited this run: ${gs.lastXpEarned} XP',
-                              style: GlossaTypography.bodyMedium.copyWith(
-                                color: GlossaColors.yellowPrimary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (gs.lastLevelUp)
-                              Padding(
-                                padding: const EdgeInsets.only(top: Spacing.sm),
-                                child: Text(
-                                  'Level up! Lv ${gs.lastOldLevel} → Lv ${gs.lastNewLevel}',
-                                  style: GlossaTypography.headlineSmall
-                                      .copyWith(
-                                        color: GlossaColors.yellowPrimary,
-                                      ),
-                                ),
-                              ),
-                            if (gs.lastStatGains.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: Spacing.sm),
-                                child: Text(
-                                  'Hero gains: ${gs.lastStatGains.entries.map((entry) => '+${entry.value} ${entry.key.toUpperCase()}').join(' · ')}',
-                                  style: GlossaTypography.bodyMedium.copyWith(
-                                    color: GlossaColors.white,
-                                  ),
-                                ),
-                              ),
-                            Text(
-                              'Mistakes corrected: ${gs.lastMistakesCorrected} · '
-                              'Mastered: ${gs.lastMasteredExercises}/${gs.lastTotalQuestions}',
-                              style: GlossaTypography.bodyMedium.copyWith(
-                                color: GlossaColors.white,
-                              ),
-                            ),
-                            if (gs.lastExerciseResults.isNotEmpty) ...[
-                              const SizedBox(height: Spacing.sm),
-                              for (
-                                var index = 0;
-                                index < gs.lastExerciseResults.length;
-                                index++
-                              )
-                                Text(
-                                  'Exercise ${index + 1}: '
-                                  '${gs.lastExerciseResults[index]['correct'] == true
-                                      ? 'correct first try'
-                                      : gs.lastExerciseResults[index]['review_corrected'] == true
-                                      ? 'mistake corrected'
-                                      : 'not mastered'}',
-                                  style: GlossaTypography.bodySmall.copyWith(
-                                    color: GlossaColors.white.withValues(
-                                      alpha: 0.8,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                            if (gs.lastMissedVocabulary.isNotEmpty) ...[
-                              const SizedBox(height: Spacing.md),
-                              Text(
-                                'Words to practice',
-                                style: GlossaTypography.headlineSmall.copyWith(
-                                  color: GlossaColors.white,
-                                ),
-                              ),
-                              for (final word in gs.lastMissedVocabulary)
-                                Text(
-                                  '${word['newari']} (${word['romanization']}) — ${word['english']}',
-                                  style: GlossaTypography.bodySmall.copyWith(
-                                    color: GlossaColors.white,
-                                  ),
-                                ),
-                            ],
-                          ],
-                        ),
+                      const SizedBox(height: Spacing.lg),
+                      _XpProgressCard(
+                        level: user.level,
+                        currentXp: user.xpInLevel,
+                        nextLevelXp: user.xpToNextLevel,
+                        progress: xpProgress,
                       ),
-                      const SizedBox(height: Spacing.xxxl),
-
-                      // ─── Back to Town button ───────────
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Spacing.pagePadding,
-                        ),
-                        child: GlossaButton(
-                          label: gs.lastPassed ? 'Continue' : 'Retry Lesson',
-                          loadingLabel: gs.lastPassed
-                              ? 'Continuing...'
-                              : 'Retrying...',
-                          style: GlossaButtonStyle.secondary,
-                          onPressed: _navigating
-                              ? null
-                              : () async {
-                                  setState(() => _navigating = true);
-                                  final router = GoRouter.of(context);
-                                  final notifier = ref.read(
-                                    gameStateProvider.notifier,
-                                  );
-                                  if (!gs.lastPassed &&
-                                      gs.activeLessonId != null) {
-                                    await notifier.startLesson(
-                                      gs.activeLessonId!,
-                                    );
-                                    if (!mounted) return;
-                                    router.go(AppRoutes.battleLoading);
-                                  } else {
-                                    notifier.resetLesson();
-                                    if (mounted) {
-                                      router.go(AppRoutes.townLoading);
-                                    }
-                                  }
-                                },
-                        ),
+                      if (gs.lastStatGains.isNotEmpty) ...[
+                        const SizedBox(height: Spacing.lg),
+                        _HeroStatsCard(gains: gs.lastStatGains),
+                      ],
+                      const SizedBox(height: Spacing.lg),
+                      _NewWordsCard(words: gs.lastNewVocabulary),
+                      const SizedBox(height: Spacing.xl),
+                      _ContinueButton(
+                        label: gs.lastPassed ? 'Continue' : 'Retry Lesson',
+                        loading: _navigating,
+                        onTap: _navigating ? null : () => _continue(gs),
                       ),
-                      const SizedBox(height: Spacing.xxl),
                     ],
                   ),
                 ),
               ),
-              const GreekKeyBorder(),
             ],
           ),
         ),
@@ -364,54 +178,505 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen>
   }
 }
 
-class _StatCard extends StatelessWidget {
-  final String value;
-  final String label;
-  final Color color;
-
-  const _StatCard({
-    required this.value,
-    required this.label,
-    required this.color,
+class _BattleCompleteCard extends StatelessWidget {
+  const _BattleCompleteCard({
+    required this.heroIndex,
+    required this.heroLevel,
+    required this.enemy,
+    required this.enemyDefeated,
   });
+
+  final int heroIndex;
+  final int heroLevel;
+  final LessonEnemy? enemy;
+  final bool enemyDefeated;
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: 2.03,
+    child: Container(
+      decoration: BoxDecoration(
+        color: GlossaColors.yellowPrimary,
+        borderRadius: BorderRadius.circular(Spacing.cardRadius + 2),
+        border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
+        boxShadow: const [GlossaColors.hardCardShadow],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Spacing.cardRadius),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final heroSize = constraints.maxHeight * .64;
+            return Stack(
+              children: [
+                Positioned(
+                  left: 20,
+                  top: 18,
+                  child: Text('+', style: _sparkleStyle(24)),
+                ),
+                Positioned(
+                  left: constraints.maxWidth * .36,
+                  top: 24,
+                  child: Text('+', style: _sparkleStyle(22)),
+                ),
+                Positioned(
+                  right: 22,
+                  top: 26,
+                  child: Text('+', style: _sparkleStyle(20)),
+                ),
+                Positioned(
+                  left: constraints.maxWidth * .16,
+                  top: 50,
+                  child: Text('+', style: _sparkleStyle(20)),
+                ),
+                Positioned(
+                  left: 28,
+                  bottom: 34,
+                  child: HeroAvatar(
+                    heroIndex: heroIndex,
+                    level: heroLevel,
+                    size: heroSize,
+                    showBorder: false,
+                    backgroundColor: Colors.transparent,
+                    animateIdle: true,
+                  ),
+                ),
+                if (enemy != null)
+                  Positioned(
+                    right: 32,
+                    bottom: 34,
+                    child: Opacity(
+                      opacity: enemyDefeated ? .52 : 1,
+                      child: LessonEnemyPortrait(
+                        enemy: enemy!,
+                        size: heroSize * .88,
+                      ),
+                    ),
+                  ),
+                if (enemyDefeated)
+                  Positioned(
+                    right: constraints.maxWidth * .10,
+                    top: 26,
+                    child: const _KoBurst(),
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 8,
+                  child: Center(
+                    child: Container(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * .68,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Spacing.md,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GlossaColors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: GlossaColors.blueNavy,
+                          width: 2,
+                        ),
+                      ),
+                      child: Text(
+                        enemyDefeated
+                            ? '${enemy?.name ?? 'Enemy'} defeated'
+                            : 'Battle complete',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GlossaTypography.labelSmall.copyWith(
+                          color: GlossaColors.blueNavy,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
+
+  TextStyle _sparkleStyle(double size) => TextStyle(
+    fontSize: size,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    color: GlossaColors.creamPale,
+  );
+}
+
+class _KoBurst extends StatelessWidget {
+  const _KoBurst();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 42,
+    height: 42,
+    child: CustomPaint(
+      painter: _BurstPainter(),
+      child: Center(
+        child: Text(
+          'KO',
+          style: GlossaTypography.labelSmall.copyWith(
+            color: GlossaColors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _BurstPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final path = Path();
+    const points = 12;
+    for (var index = 0; index < points * 2; index++) {
+      final angle = -math.pi / 2 + index * math.pi / points;
+      final radius = index.isEven ? size.width * .48 : size.width * .34;
+      final point = Offset(
+        center.dx + radius * math.cos(angle),
+        center.dy + radius * math.sin(angle),
+      );
+      if (index == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = GlossaColors.redAction
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = GlossaColors.blueNavy
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.title,
+    required this.value,
+    required this.detail,
+  });
+
+  final String title;
+  final String value;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 74),
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+    decoration: BoxDecoration(
+      color: GlossaColors.white,
+      borderRadius: BorderRadius.circular(Spacing.cardRadius),
+      border: Border.all(color: GlossaColors.blueNavy, width: 2),
+      boxShadow: const [GlossaColors.hardCardShadow],
+    ),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(title, maxLines: 1, style: GlossaTypography.labelSmall),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: GlossaTypography.headlineLarge.copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        Text(
+          detail,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GlossaTypography.labelSmall.copyWith(letterSpacing: 0),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ContinueButton extends StatelessWidget {
+  const _ContinueButton({
+    required this.label,
+    required this.loading,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool loading;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: loading ? null : onTap,
+    child: Container(
+      height: 54,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: GlossaColors.redAction,
+        borderRadius: BorderRadius.circular(Spacing.buttonRadius),
+        border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
+        boxShadow: const [
+          BoxShadow(color: GlossaColors.blueNavy, offset: Offset(0, 6)),
+        ],
+      ),
+      child: loading
+          ? const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: GlossaColors.white,
+              ),
+            )
+          : Text(
+              label,
+              style: GlossaTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+    ),
+  );
+}
+
+class _XpProgressCard extends StatelessWidget {
+  const _XpProgressCard({
+    required this.level,
+    required this.currentXp,
+    required this.nextLevelXp,
+    required this.progress,
+  });
+
+  final int level;
+  final int currentXp;
+  final int nextLevelXp;
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: Spacing.lg),
-        decoration: BoxDecoration(
-          color: GlossaColors.white.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(Spacing.cardRadius),
-          border: Border.all(
-            color: GlossaColors.white.withValues(alpha: 0.2),
-            width: 1.5,
+    final remaining = (nextLevelXp - currentXp).clamp(0, nextLevelXp);
+    return Container(
+      padding: const EdgeInsets.all(Spacing.sm),
+      decoration: _cardDecoration(),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.sm,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: GlossaColors.yellowPrimary,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GlossaColors.blueNavy, width: 2),
+                ),
+                child: Text(
+                  'Lv $level',
+                  style: GlossaTypography.labelSmall.copyWith(
+                    color: GlossaColors.blueNavy,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Spacing.sm),
+              Text(
+                '$currentXp / $nextLevelXp XP',
+                style: GlossaTypography.labelMedium.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Lv ${level + 1} in $remaining XP',
+                style: GlossaTypography.bodySmall,
+              ),
+            ],
           ),
-        ),
-        child: Column(
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                style: GlossaTypography.headlineLarge.copyWith(color: color),
+          const SizedBox(height: Spacing.sm),
+          Container(
+            height: 14,
+            decoration: BoxDecoration(
+              color: GlossaColors.white,
+              border: Border.all(color: GlossaColors.blueNavy, width: 2),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: LayoutBuilder(
+                builder: (context, constraints) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: constraints.maxWidth * progress,
+                    height: constraints.maxHeight,
+                    child: const ColoredBox(color: GlossaColors.redAction),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: GlossaTypography.labelSmall.copyWith(
-                color: GlossaColors.white.withValues(alpha: 0.7),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
+
+class _HeroStatsCard extends StatelessWidget {
+  const _HeroStatsCard({required this.gains});
+
+  final Map<String, int> gains;
+
+  @override
+  Widget build(BuildContext context) {
+    const colors = <String, Color>{
+      'hp': GlossaColors.redAction,
+      'speed': GlossaColors.yellowPrimary,
+      'magic': GlossaColors.blueDeep,
+      'attack': GlossaColors.blueBrand,
+      'defense': Color(0xFFB9D7F5),
+    };
+    return Container(
+      padding: const EdgeInsets.all(Spacing.sm),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Hero stats up',
+            style: GlossaTypography.labelMedium.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: Spacing.xs),
+          Wrap(
+            spacing: Spacing.xs,
+            runSpacing: Spacing.xs,
+            children: gains.entries.map((entry) {
+              final color = colors[entry.key] ?? GlossaColors.yellowPrimary;
+              final darkText =
+                  color == GlossaColors.yellowPrimary ||
+                  color == const Color(0xFFB9D7F5);
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: GlossaColors.blueNavy, width: 2),
+                ),
+                child: Text(
+                  '${entry.key.toUpperCase()} +${entry.value}',
+                  style: GlossaTypography.labelSmall.copyWith(
+                    color: darkText
+                        ? GlossaColors.blueNavy
+                        : GlossaColors.white,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NewWordsCard extends StatelessWidget {
+  const _NewWordsCard({required this.words});
+
+  final List<Map<String, dynamic>> words;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(Spacing.sm),
+    decoration: _cardDecoration(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'New words (${words.length})',
+          style: GlossaTypography.labelMedium.copyWith(
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: Spacing.xs),
+        if (words.isEmpty)
+          Text(
+            'Keep going to learn new words.',
+            style: GlossaTypography.bodySmall,
+          )
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var index = 0; index < words.length; index++) ...[
+                  if (index > 0) const SizedBox(width: Spacing.xs),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Spacing.sm,
+                      vertical: Spacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: GlossaColors.creamPale,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: GlossaColors.blueNavy,
+                        width: 2,
+                      ),
+                    ),
+                    child: Text(
+                      words[index]['newari']?.toString() ?? '',
+                      textAlign: TextAlign.center,
+                      style: GlossaTypography.devanagariSmall.copyWith(
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+BoxDecoration _cardDecoration() => BoxDecoration(
+  color: GlossaColors.white,
+  borderRadius: BorderRadius.circular(Spacing.cardRadius),
+  border: Border.all(color: GlossaColors.blueNavy, width: 2),
+  boxShadow: const [GlossaColors.hardCardShadow],
+);
