@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:glossa_app/app/theme/glossa_colors.dart';
-import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/assets.dart';
-import 'package:glossa_app/core/constants/spacing.dart';
-import 'package:glossa_app/core/widgets/progress_bar.dart';
 
 /// Enemy placement follows assets/enemies/Enemies_sheet.png for the v2
 /// curriculum: four regular encounters and one checkpoint boss per
@@ -94,62 +90,4 @@ class LessonEnemyPortrait extends StatelessWidget {
     filterQuality: FilterQuality.none,
     semanticLabel: enemy.name,
   );
-}
-
-/// Shows the current lesson's enemy and its exercise based health.
-class LessonEnemyStatus extends StatelessWidget {
-  const LessonEnemyStatus({
-    super.key,
-    required this.enemy,
-    required this.totalExercises,
-    required this.correctAnswers,
-  });
-
-  final LessonEnemy enemy;
-  final int totalExercises;
-  final int correctAnswers;
-
-  @override
-  Widget build(BuildContext context) {
-    final maxHp = totalExercises <= 0 ? 1 : totalExercises;
-    final hp = (maxHp - correctAnswers).clamp(0, maxHp);
-    return Container(
-      margin: const EdgeInsets.only(bottom: Spacing.sm),
-      padding: const EdgeInsets.symmetric(horizontal: Spacing.sm, vertical: 4),
-      decoration: BoxDecoration(
-        color: enemy.isBoss ? const Color(0xFFFFF0D8) : Colors.white,
-        border: Border.all(color: GlossaColors.blueNavy, width: 1.5),
-        borderRadius: BorderRadius.circular(Spacing.cardRadius),
-        boxShadow: const [GlossaColors.hardCardShadow],
-      ),
-      child: Row(
-        children: [
-          LessonEnemyPortrait(enemy: enemy, size: 54),
-          const SizedBox(width: Spacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${enemy.name}${enemy.isFinalBoss
-                      ? ' · Final Boss'
-                      : enemy.isBoss
-                      ? ' · Boss'
-                      : ''}',
-                  style: GlossaTypography.headlineSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Text('HP $hp / $maxHp', style: GlossaTypography.bodySmall),
-                const SizedBox(height: 4),
-                GlossaProgressBar(progress: hp / maxHp, height: 16),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
