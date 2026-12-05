@@ -17,6 +17,8 @@ import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
 import 'package:glossa_app/features/lessons/widgets/translate_widget.dart';
 import 'package:glossa_app/features/lessons/widgets/word_order_widget.dart';
 import 'package:glossa_app/features/lessons/widgets/dialogue_complete_widget.dart';
+import 'package:glossa_app/features/progression/widgets/result_milestones.dart';
+import 'package:glossa_app/features/progression/widgets/victory_celebration.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -91,6 +93,12 @@ class LessonRunnerScreen extends ConsumerStatefulWidget {
 class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   bool _completing = false;
   bool _advancing = false;
+  bool _celebrating = false;
+  bool _navigationStarted = false;
+  int _celebrationRun = 0;
+  int? _celebrationHeroIndex;
+  int? _celebrationHeroLevel;
+  String? _celebrationHeroClassName;
   int? _lastCombatCorrectAnswers;
   Future<void> _combatQueue = Future<void>.value();
   final GlobalKey<LessonBattleArenaState> _arenaKey =
@@ -239,14 +247,20 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   }
 
   Future<void> _completeSavedRun() async {
-    if (_completing) return;
+    // `_continue()` intentionally holds `_advancing` while delegating here;
+    // duplicate calls are prevented by `_completing` and by the caller's own
+    // `_advancing` guard.
+    if (_completing || _celebrating) return;
+    // Capture the pre-completion identity: `completeLesson()` refreshes the
+    // profile from the backend and may already report the evolved class/level.
+    final celebrationHero = ref.read(gameStateProvider).user;
     setState(() => _completing = true);
     try {
       await ref.read(gameStateProvider.notifier).completeLesson();
       if (!mounted) return;
-      // Show the final combat beat before the results screen; completion,
+      // Show the final combat beat before the celebration; completion,
       // rewards and navigation destinations are unchanged. A failed
-      // checkpoint plays the hero defeat, never an enemy defeat.
+      // checkpoint plays the hero defeat, never an enemy defeat or victory.
       final passed = ref.read(gameStateProvider).lastPassed;
       final arena = _arenaKey.currentState;
       if (arena != null) {
@@ -256,9 +270,17 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           await arena.playHeroDefeat();
         }
       }
-      if (mounted) {
-        ref.invalidate(townMapProvider);
-        context.go(AppRoutes.levelUp);
+      if (!mounted) return;
+      if (passed) {
+        setState(() {
+          _celebrating = true;
+          _celebrationRun++;
+          _celebrationHeroIndex = celebrationHero.heroIndex;
+          _celebrationHeroLevel = celebrationHero.level;
+          _celebrationHeroClassName = celebrationHero.heroClassName;
+        });
+      } else {
+        _goToResults();
       }
     } catch (error) {
       if (mounted) {
@@ -269,10 +291,40 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     }
   }
 
+  /// Navigates to results exactly once, even if the victory timeline or a
+  /// rapid tap tries to finish twice.
+  void _goToResults() {
+    if (!mounted || _navigationStarted) return;
+    setState(() => _navigationStarted = true);
+    ref.invalidate(townMapProvider);
+    context.go(AppRoutes.levelUp);
+  }
+
+  void _handleVictoryFinished() {
+    if (!mounted || !_celebrating || _navigationStarted) return;
+    setState(() => _celebrating = false);
+    _goToResults();
+  }
+
   @override
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
     final lesson = ref.watch(activeLessonProvider);
+    if (_celebrating) {
+      return VictoryCelebrationOverlay(
+        key: ValueKey('victory-$_celebrationRun'),
+        heroIndex: _celebrationHeroIndex ?? gs.user.heroIndex,
+        heroLevel: _celebrationHeroLevel ?? gs.user.level,
+        heroClassName: _celebrationHeroClassName ?? gs.user.heroClassName,
+        creditedXp: gs.lastXpEarned,
+        isReplay: gs.lastAlreadyCompleted,
+        milestones: lessonMilestones(
+          gs,
+          isCheckpoint: lesson?.isCheckpoint ?? false,
+        ),
+        onFinished: _handleVictoryFinished,
+      );
+    }
     if (gs.exercises.isEmpty) {
       return Scaffold(
         backgroundColor: GlossaColors.creamBackground,

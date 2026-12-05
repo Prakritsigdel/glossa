@@ -14,34 +14,21 @@ import 'package:glossa_app/features/lessons/widgets/battle_effects.dart';
 import 'package:glossa_app/features/lessons/widgets/combat_animation_registry.dart';
 import 'package:glossa_app/features/lessons/widgets/combat_choreography.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
+import 'package:glossa_app/features/lessons/widgets/victory_asset_registry.dart';
 
-/// Lottie victory assets bundled in assets/hero_animations/ (all eight
-/// hero-evolution variants). Playback belongs to the victory/streak stage;
-/// this resolver lets that stage reuse the same class+gender mapping.
+/// Backwards-compatible resolver for the production victory registry.
+///
+/// Prefer [HeroVictoryAssetRegistry.resolve], which also exposes the static
+/// fallback flag for a composition that currently has no visible frames.
+@Deprecated('Use HeroVictoryAssetRegistry.resolve for Stage 4 celebrations.')
 String heroVictoryAsset({
   required String? heroClassName,
   required int heroIndex,
-}) {
-  final isGirl = heroIndex == 1;
-  switch (heroClassName) {
-    case 'Speaker':
-      return isGirl
-          ? 'assets/hero_animations/Fantasy_Speaker_Victory_Animation_v1.json'
-          : 'assets/hero_animations/male fantasy RPG Speaker.json';
-    case 'Guardian':
-      return isGirl
-          ? 'assets/hero_animations/Guardian_Victory_Pixel_Art_v1.json'
-          : 'assets/hero_animations/Guardian_Victory_Spear_Toss_v1.json';
-    case 'Sage':
-      return isGirl
-          ? 'assets/hero_animations/Fantasy_Sage_Victory_Animation_v1.json'
-          : 'assets/hero_animations/Sage_Victory_Jump_Staff_Burst_v1.json';
-    default:
-      return isGirl
-          ? 'assets/hero_animations/Fantasy_Traveler_Victory_Pose_v2.json'
-          : 'assets/hero_animations/Pixel_Art_RPG_Character_Animations_v2.json';
-  }
-}
+}) =>
+    HeroVictoryAssetRegistry.resolve(
+      heroClassName: heroClassName,
+      heroIndex: heroIndex,
+    ).assetPath;
 
 double _phase(double t, double start, double end) {
   if (end <= start) return t >= end ? 1 : 0;

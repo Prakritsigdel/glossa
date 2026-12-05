@@ -5,6 +5,7 @@ abstract final class AssetPaths {
   static const String _combatAnimations = 'assets/combat_animations';
   static const String _combatEffects = 'assets/combat_effects';
   static const String _enemies = 'assets/enemies';
+  static const String _heroAnimations = 'assets/hero_animations';
 
   // Branding
   static const String logo = '$_branding/glossa_logo.png';
@@ -67,4 +68,22 @@ abstract final class AssetPaths {
   static const String sandScorpion = '$_enemies/Enemy Sand Scorpion.png';
   static const String littleImp = '$_enemies/Enemy Little Imp.png';
   static const String fogTitan = '$_enemies/Enemy Fog Titan.png';
+
+  // Hero victory celebrations
+  static const String travelerBoyVictory =
+      '$_heroAnimations/Pixel_Art_RPG_Character_Animations_v2.json';
+  static const String travelerGirlVictory =
+      '$_heroAnimations/Fantasy_Traveler_Victory_Pose_v2.json';
+  static const String speakerBoyVictory =
+      '$_heroAnimations/male fantasy RPG Speaker.json';
+  static const String speakerGirlVictory =
+      '$_heroAnimations/Fantasy_Speaker_Victory_Animation_v1.json';
+  static const String guardianBoyVictory =
+      '$_heroAnimations/Guardian_Victory_Spear_Toss_v1.json';
+  static const String guardianGirlVictory =
+      '$_heroAnimations/Guardian_Victory_Pixel_Art_v1.json';
+  static const String sageBoyVictory =
+      '$_heroAnimations/Sage_Victory_Jump_Staff_Burst_v1.json';
+  static const String sageGirlVictory =
+      '$_heroAnimations/Fantasy_Sage_Victory_Animation_v1.json';
 }

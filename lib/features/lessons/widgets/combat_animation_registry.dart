@@ -702,7 +702,9 @@ abstract final class CombatAnimationRegistry {
     if (normalized.startsWith('traveler')) return 'Traveler';
     if (normalized.startsWith('speaker')) return 'Speaker';
     if (normalized.startsWith('guardian')) return 'Guardian';
-    if (normalized.startsWith('sage')) return 'Sage';
+    if (normalized.startsWith('sage') || normalized.startsWith('master')) {
+      return 'Sage';
+    }
     return null;
   }
 }

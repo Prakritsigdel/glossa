@@ -158,6 +158,26 @@ Future<void> _warmCombatSheets(WidgetTester tester) async {
 /// A widget test advances the fake clock in coarse jumps, so an animation
 /// that starts on one frame only finishes on a later frame. Stepping keeps the
 /// assertions independent of that scheduling detail.
+/// Compares asset bytes after normalizing CRLF to LF.
+///
+/// Git checks out tracked text files with CRLF on this Windows workspace while
+/// the untracked master prototypes are LF. Everything else in the byte stream
+/// must still match exactly, so this keeps the asset-integrity assertion while
+/// removing the checkout-only line-ending difference.
+List<int> _normalizedBytes(File file) {
+  final bytes = file.readAsBytesSync();
+  final normalized = <int>[];
+  for (var index = 0; index < bytes.length; index++) {
+    if (bytes[index] == 13 &&
+        index + 1 < bytes.length &&
+        bytes[index + 1] == 10) {
+      continue;
+    }
+    normalized.add(bytes[index]);
+  }
+  return normalized;
+}
+
 Future<void> _pumpUntil(
   WidgetTester tester,
   bool Function() condition, {
@@ -256,13 +276,14 @@ void main() {
         );
       }
 
-      // Every runtime file is an unmodified copy of the master package.
+      // Every runtime file is an unmodified copy of the master package,
+      // allowing only the checkout-specific CRLF/LF difference.
       for (final file in animationFiles) {
         final master = File('art_prototypes/master_combat/$file');
         expect(master.existsSync(), isTrue, reason: master.path);
         expect(
-          File('assets/combat_animations/$file').readAsBytesSync(),
-          orderedEquals(master.readAsBytesSync()),
+          _normalizedBytes(File('assets/combat_animations/$file')),
+          orderedEquals(_normalizedBytes(master)),
           reason: '$file must be copied without alteration',
         );
       }
@@ -270,14 +291,14 @@ void main() {
         final master = File('art_prototypes/master_combat/effects/$file');
         expect(master.existsSync(), isTrue, reason: master.path);
         expect(
-          File('assets/combat_effects/$file').readAsBytesSync(),
-          orderedEquals(master.readAsBytesSync()),
+          _normalizedBytes(File('assets/combat_effects/$file')),
+          orderedEquals(_normalizedBytes(master)),
           reason: '$file must be copied without alteration',
         );
       }
 
-      // The physically approved prototype assets are still byte-identical to
-      // the approved exports.
+      // The physically approved prototype assets are still content-identical
+      // to the approved exports, allowing only checkout line endings.
       for (final fileName in const [
         'traveler_attack.png',
         'traveler_attack.json',
@@ -292,8 +313,8 @@ void main() {
         final runtime = File('assets/combat_animations/$fileName');
         expect(source.existsSync(), isTrue, reason: source.path);
         expect(
-          runtime.readAsBytesSync(),
-          orderedEquals(source.readAsBytesSync()),
+          _normalizedBytes(runtime),
+          orderedEquals(_normalizedBytes(source)),
           reason: '$fileName must be copied without alteration',
         );
       }
@@ -1166,6 +1187,13 @@ void main() {
       expect(_arena(tester).debugLastAction, 'enemyDefeat');
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pump();
+      // Stage 4 inserts the finite victory celebration between the defeat
+      // beat and the compact results route.
+      await _pumpUntil(tester, () => find.text('Victory!').evaluate().isNotEmpty);
+      await _pumpUntil(
+        tester,
+        () => find.text('Level up reached').evaluate().isNotEmpty,
+      );
       expect(find.text('Level up reached'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

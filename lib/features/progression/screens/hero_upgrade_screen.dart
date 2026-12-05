@@ -5,6 +5,8 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
+import 'package:glossa_app/core/motion/glossa_motion.dart';
+import 'package:glossa_app/core/motion/motion_widgets.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -39,6 +41,9 @@ class HeroUpgradeScreen extends ConsumerWidget {
       body: SafeArea(
         child: Stack(
           children: [
+            const Positioned.fill(
+              child: Center(child: CelebrationParticles(size: 260)),
+            ),
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -160,7 +165,19 @@ class _HeroTransformation extends StatelessWidget {
   final String newTitle;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) {
+    final reduced = GlossaMotion.shouldReduceMotion(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: reduced ? 1 : .94, end: 1),
+      duration: GlossaMotion.duration(context, GlossaMotion.celebration),
+      curve: Curves.easeOutCubic,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child!),
+      child: _transformation,
+    );
+  }
+
+  Widget get _transformation => SizedBox(
     height: 246,
     child: Stack(
       alignment: Alignment.center,
