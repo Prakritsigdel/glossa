@@ -41,7 +41,9 @@ FINAL_LEVEL, FINAL_XP_IN_LEVEL, FINAL_XP_TO_NEXT = level_state(TOTAL_XP)
 CHECKPOINT_IDS = {
     lesson["id"] for lesson in LESSONS if lesson.get("is_checkpoint")
 }
-ACTIVE_TYPES = {"matchWords", "fillBlank", "pictureToWord", "wordToPicture"}
+ACTIVE_TYPES = {
+    exercise["type"] for lesson in LESSONS for exercise in lesson["exercises"]
+}
 
 
 def _lesson_source_xp(lesson_id: str, exercise_ids) -> int:
@@ -235,6 +237,76 @@ class TestFullCurriculumJourney(unittest.TestCase):
                 self.assertEqual(feedback["mistake_count"], 1)
             return feedback
 
+        if exercise.exercise_type in ("translate", "wordOrder"):
+            config = exercise.correct_answer_config or {}
+            correct_tiles = list(config.get("correct_sequence") or [])
+            if not correct:
+                wrong_tiles = [
+                    tile["id"]
+                    for tile in (exercise.word_tiles or [])
+                    if tile.get("id") not in correct_tiles
+                ]
+                self.assertTrue(wrong_tiles, exercise.id)
+                selected_tiles = [wrong_tiles[0]]
+            else:
+                selected_tiles = correct_tiles
+            submission_id = uuid.uuid4().hex
+            answer_payload = {
+                "exercise_id": exercise.id,
+                "submission_id": submission_id,
+                "selected_tile_ids": selected_tiles,
+            }
+            response = self._post_answer(
+                exercise.lesson_id, token, run_id, answer_payload
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            feedback = response.json()
+            self.assertTrue(feedback["is_final"])
+            self.assertEqual(feedback["correct"], correct)
+            self.assertEqual(feedback["xp_earned"], exercise.xp if correct else 0)
+            if not correct:
+                duplicate = self._post_answer(
+                    exercise.lesson_id, token, run_id, answer_payload
+                )
+                self.assertEqual(duplicate.status_code, 200, duplicate.text)
+                self.assertEqual(duplicate.json(), feedback)
+            return feedback
+
+        if exercise.exercise_type == "dialogueComplete":
+            config = exercise.correct_answer_config or {}
+            correct_answers = dict(config.get("dialogue_answers") or {})
+            if not correct:
+                blank_id, correct_option = next(iter(correct_answers.items()))
+                wrong_option = next(
+                    option["id"]
+                    for option in (exercise.options or [])
+                    if option["id"] != correct_option
+                )
+                submitted_answers = {blank_id: wrong_option}
+            else:
+                submitted_answers = correct_answers
+            submission_id = uuid.uuid4().hex
+            answer_payload = {
+                "exercise_id": exercise.id,
+                "submission_id": submission_id,
+                "selected_dialogue_answers": submitted_answers,
+            }
+            response = self._post_answer(
+                exercise.lesson_id, token, run_id, answer_payload
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            feedback = response.json()
+            self.assertTrue(feedback["is_final"])
+            self.assertEqual(feedback["correct"], correct)
+            self.assertEqual(feedback["xp_earned"], exercise.xp if correct else 0)
+            if not correct:
+                duplicate = self._post_answer(
+                    exercise.lesson_id, token, run_id, answer_payload
+                )
+                self.assertEqual(duplicate.status_code, 200, duplicate.text)
+                self.assertEqual(duplicate.json(), feedback)
+            return feedback
+
         selected_id = exercise.answer_id
         if not correct:
             selected_id = next(
@@ -268,6 +340,45 @@ class TestFullCurriculumJourney(unittest.TestCase):
             self.assertEqual(duplicate.status_code, 200, duplicate.text)
             self.assertEqual(duplicate.json(), feedback)
         return feedback
+
+    def _wrong_review_payload(self, exercise: Exercise) -> dict:
+        config = exercise.correct_answer_config or {}
+        if exercise.exercise_type in ("translate", "wordOrder"):
+            correct_tiles = set(config.get("correct_sequence") or [])
+            wrong_tiles = [
+                tile["id"]
+                for tile in (exercise.word_tiles or [])
+                if tile.get("id") not in correct_tiles
+            ]
+            self.assertTrue(wrong_tiles, exercise.id)
+            return {"selected_tile_ids": [wrong_tiles[0]]}
+        if exercise.exercise_type == "dialogueComplete":
+            correct_answers = dict(config.get("dialogue_answers") or {})
+            blank_id, correct_option = next(iter(correct_answers.items()))
+            wrong_option = next(
+                option["id"]
+                for option in (exercise.options or [])
+                if option["id"] != correct_option
+            )
+            return {"selected_dialogue_answers": {blank_id: wrong_option}}
+        wrong_option_id = next(
+            option["id"]
+            for option in (exercise.options or [])
+            if option["id"] != exercise.answer_id
+        )
+        return {"selected_option_id": wrong_option_id}
+
+    def _review_payload(self, exercise: Exercise) -> dict:
+        config = exercise.correct_answer_config or {}
+        if exercise.exercise_type in ("translate", "wordOrder"):
+            return {"selected_tile_ids": list(config.get("correct_sequence") or [])}
+        if exercise.exercise_type == "dialogueComplete":
+            return {
+                "selected_dialogue_answers": dict(
+                    config.get("dialogue_answers") or {}
+                )
+            }
+        return {"selected_option_id": exercise.answer_id}
 
     def _play_lesson(
         self,
@@ -306,7 +417,7 @@ class TestFullCurriculumJourney(unittest.TestCase):
                     "exercise_id": exercise.id,
                     "submission_id": uuid.uuid4().hex,
                     "phase": "review",
-                    "selected_option_id": exercise.answer_id,
+                    **self._review_payload(exercise),
                 },
             )
             self.assertEqual(response.status_code, 200, response.text)
@@ -567,16 +678,11 @@ class TestFullCurriculumJourney(unittest.TestCase):
         for index, exercise in enumerate(first_exercises):
             if exercise.id not in review_queue:
                 continue
-            wrong_option_id = next(
-                option["id"]
-                for option in (exercise.options or [])
-                if option["id"] != exercise.answer_id
-            )
             wrong_review_payload = {
                 "exercise_id": exercise.id,
                 "submission_id": uuid.uuid4().hex,
                 "phase": "review",
-                "selected_option_id": wrong_option_id,
+                **self._wrong_review_payload(exercise),
             }
             wrong_review = self._post_answer(
                 first_lesson_id, token, first_run, wrong_review_payload
@@ -585,9 +691,14 @@ class TestFullCurriculumJourney(unittest.TestCase):
             self.assertFalse(wrong_review.json()["correct"])
             self.assertFalse(wrong_review.json()["review_complete"])
             self.assertEqual(wrong_review.json()["xp_earned"], 0)
-            self.assertEqual(
-                wrong_review.json()["correct_option_id"], exercise.answer_id
-            )
+            if exercise.exercise_type in (
+                "fillBlank",
+                "pictureToWord",
+                "wordToPicture",
+            ):
+                self.assertEqual(
+                    wrong_review.json()["correct_option_id"], exercise.answer_id
+                )
             duplicate_review = self._post_answer(
                 first_lesson_id, token, first_run, wrong_review_payload
             )
@@ -608,7 +719,7 @@ class TestFullCurriculumJourney(unittest.TestCase):
                     "exercise_id": exercise.id,
                     "submission_id": uuid.uuid4().hex,
                     "phase": "review",
-                    "selected_option_id": exercise.answer_id,
+                    **self._review_payload(exercise),
                 },
             )
             self.assertEqual(correct_review.status_code, 200, correct_review.text)
@@ -635,6 +746,10 @@ class TestFullCurriculumJourney(unittest.TestCase):
         expected_earned = _lesson_source_xp(
             first_lesson_id,
             [exercise.id for exercise in first_exercises[wrong_count:]],
+        ) + sum(
+            (exercise.xp + 1) // 2
+            for exercise in first_exercises
+            if exercise.id in expected_review_ids
         )
         expected_missed_words = {
             exercise["target_word_id"]
@@ -642,8 +757,17 @@ class TestFullCurriculumJourney(unittest.TestCase):
             if index < wrong_count and exercise.get("target_word_id")
         }
         self.assertTrue(first_result["passed"])
+        # The backend counts review-corrected mistakes alongside originally
+        # correct answers; matching mistakes are corrected in-place and remain
+        # non-final misses.
+        uncorrected_match_misses = sum(
+            1
+            for exercise in first_exercises[:wrong_count]
+            if exercise.exercise_type == "matchWords"
+        )
         self.assertEqual(
-            first_result["correct_answers"], len(first_exercises) - wrong_count
+            first_result["correct_answers"],
+            len(first_exercises) - uncorrected_match_misses,
         )
         self.assertEqual(first_result["total_questions"], len(first_exercises))
         self.assertEqual(first_result["mistakes_corrected"], len(expected_review_ids))
@@ -689,13 +813,21 @@ class TestFullCurriculumJourney(unittest.TestCase):
             for lesson in LESSONS
             if lesson["number"] < checkpoint["number"]
         ]
-        # Missing one exercise keeps a checkpoint below its pass threshold.
+        # Both matching exercises are corrected in-place and remain misses,
+        # which keeps this 7-question checkpoint below its 80% threshold.
+        failed_wrong_indexes = {
+            0,
+            len(checkpoint_exercises) - 1,
+        }
         failed, _, _ = self._play_lesson(
-            checkpoint_id, token, wrong_indexes={len(checkpoint_exercises) - 1}
+            checkpoint_id, token, wrong_indexes=failed_wrong_indexes
         )
         self.assertFalse(failed["passed"])
         self.assertFalse(failed["completed"])
-        self.assertEqual(failed["correct_answers"], len(checkpoint_exercises) - 1)
+        self.assertEqual(
+            failed["correct_answers"],
+            len(checkpoint_exercises) - len(failed_wrong_indexes),
+        )
         self.assertEqual(failed["total_questions"], len(checkpoint_exercises))
         self.assertEqual(
             failed["passing_threshold"],
@@ -705,7 +837,8 @@ class TestFullCurriculumJourney(unittest.TestCase):
             checkpoint_id,
             [
                 exercise.id
-                for exercise in checkpoint_exercises[:-1]
+                for index, exercise in enumerate(checkpoint_exercises)
+                if index not in failed_wrong_indexes
             ],
         )
         self.assertEqual(failed["earned_xp"], failed_earned)
@@ -766,6 +899,57 @@ class TestFullCurriculumJourney(unittest.TestCase):
                 ),
                 1,
             )
+
+    def test_all_checkpoints_enforce_threshold(self):
+        auth, _ = self._register("stage6-checkpoints")
+        token = auth["access_token"]
+        verified = 0
+        for lesson in LESSONS:
+            exports = self._db_exercises(lesson["id"])
+            if not lesson.get("is_checkpoint"):
+                result, _, _ = self._play_lesson(lesson["id"], token)
+                self.assertTrue(result["passed"], lesson["id"])
+                continue
+
+            match_indexes = [
+                index
+                for index, exercise in enumerate(exports)
+                if exercise.exercise_type == "matchWords"
+            ]
+            self.assertGreaterEqual(len(match_indexes), 2, lesson["id"])
+            failed_wrong = set(match_indexes[:2])
+            failed, _, _ = self._play_lesson(
+                lesson["id"], token, wrong_indexes=failed_wrong
+            )
+            self.assertFalse(failed["passed"], lesson["id"])
+            self.assertFalse(failed["completed"], lesson["id"])
+            self.assertEqual(
+                failed["correct_answers"],
+                len(exports) - len(failed_wrong),
+                lesson["id"],
+            )
+            if lesson["id"] != LESSON_IDS[-1]:
+                next_id = LESSON_IDS[LESSON_IDS.index(lesson["id"]) + 1]
+                town = self._get_json(
+                    "/api/v1/courses/en_new/town-map", token
+                )
+                self.assertEqual(
+                    next(row for row in town if row["id"] == next_id)[
+                        "availability"
+                    ],
+                    "locked",
+                )
+
+            passed, _, _ = self._play_lesson(lesson["id"], token)
+            self.assertTrue(passed["passed"], lesson["id"])
+            self.assertTrue(passed["completed"], lesson["id"])
+            self.assertEqual(passed["correct_answers"], len(exports), lesson["id"])
+            verified += 1
+
+        self.assertEqual(verified, len(CHECKPOINT_IDS))
+        profile = self._get_json("/api/v1/me", token)
+        self.assertEqual(profile["lessons_completed"], len(LESSONS))
+        self.assertEqual(profile["xp"], TOTAL_XP)
 
     @unittest.skipUnless(
         JOURNEY_USER_EMAIL and JOURNEY_USER_PASSWORD,
