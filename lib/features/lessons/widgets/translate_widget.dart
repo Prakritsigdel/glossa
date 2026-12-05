@@ -6,7 +6,6 @@ import 'package:glossa_app/core/constants/spacing.dart';
 import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
-import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -18,6 +17,7 @@ import 'package:glossa_app/shared/providers/game_state_provider.dart';
 /// unselected.
 class TranslateContent extends ConsumerStatefulWidget {
   final Exercise exercise;
+  final String enemyName;
   final VoidCallback onComplete;
   final bool review;
 
@@ -27,6 +27,7 @@ class TranslateContent extends ConsumerStatefulWidget {
   const TranslateContent({
     super.key,
     required this.exercise,
+    required this.enemyName,
     required this.onComplete,
     this.review = false,
     this.onOutcome,
@@ -133,13 +134,6 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
 
   @override
   Widget build(BuildContext context) {
-    final game = ref.watch(gameStateProvider);
-    final lesson = ref.watch(activeLessonProvider);
-    final enemy = LessonEnemy.forLesson(
-      game.activeLessonId,
-      isCheckpoint: lesson?.isCheckpoint ?? false,
-      isCapstone: lesson?.isCapstone ?? false,
-    );
     final correct = _submitted && _isCorrect == true;
     return LessonExerciseScaffold(
       content: Column(
@@ -297,7 +291,7 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
                 const SizedBox(width: Spacing.sm),
                 Expanded(
                   child: Text(
-                    'Every answer weakens ${enemy?.name ?? 'the enemy'}.',
+                    'Every answer weakens ${widget.enemyName}.',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GlossaTypography.bodySmall,

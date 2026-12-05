@@ -387,6 +387,12 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
       );
     }
 
+    final enemy = LessonEnemy.forLesson(
+      gs.activeLessonId,
+      isCheckpoint: lesson?.isCheckpoint ?? false,
+      isCapstone: lesson?.isCapstone ?? false,
+    );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -407,11 +413,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                   heroIndex: gs.user.heroIndex,
                   heroLevel: gs.user.level,
                   heroName: gs.user.name,
-                  enemy: LessonEnemy.forLesson(
-                    gs.activeLessonId,
-                    isCheckpoint: lesson?.isCheckpoint ?? false,
-                    isCapstone: lesson?.isCapstone ?? false,
-                  ),
+                  enemy: enemy,
                   currentStep: currentStep,
                   totalSteps: totalSteps,
                   exerciseXp: exercise.xp,
@@ -431,11 +433,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                     heroIndex: gs.user.heroIndex,
                     heroLevel: gs.user.level,
                     heroClassName: gs.user.heroClassName,
-                    enemy: LessonEnemy.forLesson(
-                      gs.activeLessonId,
-                      isCheckpoint: lesson?.isCheckpoint ?? false,
-                      isCapstone: lesson?.isCapstone ?? false,
-                    ),
+                    enemy: enemy,
                     totalExercises: gs.exercises.length,
                     correctAnswers: gs.correctAnswersInLesson,
                     statusLabel: gs.isReviewingMistakes
@@ -448,7 +446,11 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                 Expanded(
                   child: _completing || _advancing || gs.needsCompletion
                       ? const Center(child: CircularProgressIndicator())
-                      : _buildExercise(exercise, gs),
+                      : _buildExercise(
+                          exercise,
+                          gs,
+                          enemy?.name ?? 'the enemy',
+                        ),
                 ),
               ],
             ),
@@ -458,7 +460,11 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     );
   }
 
-  Widget _buildExercise(Exercise exercise, GameState gameState) {
+  Widget _buildExercise(
+    Exercise exercise,
+    GameState gameState,
+    String enemyName,
+  ) {
     void onContinue() => unawaited(_continue());
     final problem = _exerciseProblem(exercise);
     if (problem != null) {
@@ -470,6 +476,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
         return _MatchWordsExercise(
           key: ValueKey('${exercise.id}-${gameState.isReviewingMistakes}'),
           exercise: exercise,
+          enemyName: enemyName,
           onContinue: onContinue,
           onOutcome: _handleBattleOutcome,
         );
@@ -511,6 +518,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
             '${exercise.id}-${gameState.isReviewingMistakes}-${gameState.reviewRetryNonce}',
           ),
           exercise: exercise,
+          enemyName: enemyName,
           onComplete: onContinue,
           review: gameState.isReviewingMistakes,
           onOutcome: _handleBattleOutcome,
@@ -1016,11 +1024,13 @@ class _MatchWordsExercise extends ConsumerStatefulWidget {
   const _MatchWordsExercise({
     super.key,
     required this.exercise,
+    required this.enemyName,
     required this.onContinue,
     this.onOutcome,
   });
 
   final Exercise exercise;
+  final String enemyName;
   final VoidCallback onContinue;
 
   /// Called once for every backend-accepted pair outcome.
@@ -1201,13 +1211,6 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
 
   @override
   Widget build(BuildContext context) {
-    final game = ref.watch(gameStateProvider);
-    final lesson = ref.watch(activeLessonProvider);
-    final enemy = LessonEnemy.forLesson(
-      game.activeLessonId,
-      isCheckpoint: lesson?.isCheckpoint ?? false,
-      isCapstone: lesson?.isCapstone ?? false,
-    );
     final mistakes = _feedback == null
         ? 0
         : (_feedback!['mistake_count'] as num?)?.toInt() ?? 0;
@@ -1299,7 +1302,7 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
                 const SizedBox(width: Spacing.sm),
                 Expanded(
                   child: Text(
-                    'Every match weakens ${enemy?.name ?? 'the enemy'}.',
+                    'Every match weakens ${widget.enemyName}.',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GlossaTypography.bodySmall,

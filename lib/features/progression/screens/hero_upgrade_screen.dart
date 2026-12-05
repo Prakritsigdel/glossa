@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,16 +12,25 @@ import 'package:glossa_app/core/motion/motion_widgets.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
-class HeroUpgradeScreen extends ConsumerWidget {
+class HeroUpgradeScreen extends ConsumerStatefulWidget {
   const HeroUpgradeScreen({super.key});
 
-  Future<void> _continue(WidgetRef ref, BuildContext context) async {
+  @override
+  ConsumerState<HeroUpgradeScreen> createState() => _HeroUpgradeScreenState();
+}
+
+class _HeroUpgradeScreenState extends ConsumerState<HeroUpgradeScreen> {
+  bool _navigating = false;
+
+  Future<void> _continue() async {
+    if (_navigating || !mounted) return;
+    setState(() => _navigating = true);
     ref.read(gameStateProvider.notifier).resetLesson();
-    context.go(AppRoutes.townLoading);
+    if (mounted) context.go(AppRoutes.townLoading);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
     final user = gs.user;
     final oldLevel = gs.lastOldLevel;
@@ -112,7 +123,7 @@ class HeroUpgradeScreen extends ConsumerWidget {
                     const SizedBox(height: Spacing.md),
                     _ActionButton(
                       label: 'Equip and continue',
-                      onTap: () => _continue(ref, context),
+                      onTap: () => unawaited(_continue()),
                     ),
                     const SizedBox(height: Spacing.sm),
                     TextButton(
