@@ -506,8 +506,11 @@ void main() {
             );
             await tester.pumpAndSettle();
 
-            expect(find.text('CHECKPOINT NOT PASSED'), findsOneWidget);
+            // The compact completion screen keeps the failed-checkpoint
+            // state, the mistake details and the retry action.
+            expect(find.text('Try again!'), findsOneWidget);
             expect(find.textContaining('Mistakes corrected'), findsOneWidget);
+            expect(find.textContaining('Checkpoint ·'), findsOneWidget);
             await tester.ensureVisible(find.text('Retry Lesson'));
             expect(find.text('Retry Lesson'), findsOneWidget);
             expect(

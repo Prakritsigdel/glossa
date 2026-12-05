@@ -315,6 +315,14 @@ class BackendApi {
   Future<Map<String, dynamic>> startLessonRun(String lessonId) =>
       _request('POST', '/lessons/$lessonId/start');
 
+  Future<void> abandonLessonRun(String lessonId, String runId) async {
+    await _request(
+      'POST',
+      '/lessons/$lessonId/abandon',
+      body: {'run_id': runId},
+    );
+  }
+
   Future<Map<String, dynamic>> reviewQueue(String lessonId, String runId) =>
       _request('GET', '/lessons/$lessonId/runs/$runId/review-queue');
 
@@ -441,6 +449,7 @@ class BackendApi {
         imageKey: option['image_key'] as String?,
         isDevanagari: option['is_devanagari'] ?? false,
         romanization: option['romanization'] as String?,
+        meaning: option['meaning'] as String?,
       );
     }).toList();
 
@@ -458,7 +467,7 @@ class BackendApi {
 
     final dialogueRaw = row['dialogue_structure'] as List?;
     final dialogueStructure = dialogueRaw
-        ?.map((raw) => raw as Map<String, dynamic>)
+        ?.map((raw) => Map<String, dynamic>.from(raw as Map))
         .toList();
 
     return Exercise(
@@ -491,6 +500,9 @@ class BackendApi {
     'fillBlank' => ExerciseType.fillBlank,
     'pictureToWord' => ExerciseType.pictureToWord,
     'wordToPicture' => ExerciseType.wordToPicture,
+    'translate' => ExerciseType.translate,
+    'wordOrder' => ExerciseType.wordOrder,
+    'dialogueComplete' => ExerciseType.dialogueComplete,
     _ => throw FormatException('Unsupported exercise type: $value'),
   };
 

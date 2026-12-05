@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:glossa_app/core/animation/sprite_sheet_player.dart';
+import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/progress_bar.dart';
 import 'package:glossa_app/features/lessons/screens/lesson_runner_screen.dart';
 import 'package:glossa_app/features/lessons/widgets/battle_combat.dart';
@@ -1120,11 +1121,32 @@ void main() {
       await _pumpUntil(tester, () => arena.debugHeroAttackCount == 2);
       expect(arena.debugHeroAttackCount, 2);
       expect(arena.debugEnemyAttackCount, 1);
-      await _pumpUntil(
-        tester,
-        () => find.text('Continue').evaluate().isNotEmpty,
+
+      // The new matching layout uses a single "Attack!" action. It stays
+      // disabled while the queued combat beat is still playing and unlocks
+      // once the battle finished, so the lesson can never advance in the
+      // middle of an animation.
+      GlossaButton attackButton() => tester.widget<GlossaButton>(
+        find.widgetWithText(GlossaButton, 'Attack!'),
       );
-      expect(find.text('Continue'), findsOneWidget);
+      expect(arena.isAnimating, isTrue);
+      expect(
+        attackButton().onPressed,
+        isNull,
+        reason: 'the forward action waits for the combat beat',
+      );
+      for (
+        var index = 0;
+        index < 40 && attackButton().onPressed == null;
+        index++
+      ) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        attackButton().onPressed,
+        isNotNull,
+        reason: 'the forward action unlocks after the combat beat',
+      );
       expect(tester.takeException(), isNull);
     });
 

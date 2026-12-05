@@ -106,6 +106,9 @@ class LessonBattleArena extends StatefulWidget {
     required this.correctAnswers,
     this.statusLabel,
     this.reviewingMistakes = false,
+    this.showBackdrop = true,
+    this.showStatusRow = true,
+    this.groundLineFactor,
   });
 
   final double height;
@@ -117,6 +120,28 @@ class LessonBattleArena extends StatefulWidget {
   final int correctAnswers;
   final String? statusLabel;
   final bool reviewingMistakes;
+
+  /// Whether the arena paints its own pixel backdrop and ground platform.
+  ///
+  /// The lesson HUD owns the rounded battlefield container (sky, clouds and
+  /// yellow ground), so the hosted arena leaves the backdrop transparent and
+  /// only renders the characters, their shadows and the combat effects.
+  final bool showBackdrop;
+
+  /// Whether the arena renders the classic name/status row above the stage.
+  ///
+  /// When the arena is hosted inside the lesson HUD the name pills are drawn
+  /// by the HUD itself, so the arena only contributes the compact enemy HP
+  /// chip that stays in sync with the impact frame.
+  final bool showStatusRow;
+
+  /// Distance of the ground line from the bottom of the stage, as a fraction
+  /// of the stage height.
+  ///
+  /// `null` keeps the standalone layout (a fixed 38 px ground platform). The
+  /// hosted arena uses the HUD ground band so both characters stand on the
+  /// same floor as the static artwork.
+  final double? groundLineFactor;
 
   /// Test hook that forces the static artwork fallback.
   ///
@@ -1102,13 +1127,14 @@ class LessonBattleArenaState extends State<LessonBattleArena>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _BattleStatusRow(
-            heroName: _heroDisplayName,
-            enemyName: widget.enemy?.name ?? 'Enemy',
-            statusLabel: widget.statusLabel,
-            reviewingMistakes: widget.reviewingMistakes,
-            enemyHealth: enemyHealth,
-          ),
+          if (widget.showStatusRow)
+            _BattleStatusRow(
+              heroName: _heroDisplayName,
+              enemyName: widget.enemy?.name ?? 'Enemy',
+              statusLabel: widget.statusLabel,
+              reviewingMistakes: widget.reviewingMistakes,
+              enemyHealth: enemyHealth,
+            ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -1116,6 +1142,7 @@ class LessonBattleArenaState extends State<LessonBattleArena>
                   Size(constraints.maxWidth, constraints.maxHeight),
                   hero: _heroCharacter,
                   enemy: _enemyCharacter,
+                  groundLineFactor: widget.groundLineFactor,
                 );
                 _lastMetrics = metrics;
 
@@ -1197,14 +1224,22 @@ class LessonBattleArenaState extends State<LessonBattleArena>
                     return Stack(
                       clipBehavior: Clip.hardEdge,
                       children: [
-                        const Positioned.fill(child: PixelArenaBackdrop()),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: metrics.groundHeight,
-                          child: const PixelGroundPlatform(),
-                        ),
+                        if (widget.showBackdrop) ...[
+                          const Positioned.fill(child: PixelArenaBackdrop()),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: metrics.groundHeight,
+                            child: const PixelGroundPlatform(),
+                          ),
+                        ],
+                        if (!widget.showStatusRow)
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: _EnemyHealthChip(enemyHealth: enemyHealth),
+                          ),
                         Positioned(
                           left: heroCenter - metrics.heroShadowWidth / 2,
                           bottom: metrics.battleHeight - metrics.groundY - 2,
@@ -1699,6 +1734,49 @@ class _BattleStatusRow extends StatelessWidget {
   }
 }
 
+/// Compact enemy health chip used when the arena is hosted inside the lesson
+/// HUD.
+///
+/// The HUD owns the name pills, so the arena only contributes the health
+/// indicator. It lives inside the arena widget, which keeps the bar in sync
+/// with the impact frame instead of the raw answer count.
+class _EnemyHealthChip extends StatelessWidget {
+  const _EnemyHealthChip({required this.enemyHealth});
+
+  final double enemyHealth;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    decoration: BoxDecoration(
+      color: GlossaColors.white.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: GlossaColors.blueNavy, width: 2),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'HP',
+          style: GlossaTypography.labelSmall.copyWith(
+            color: GlossaColors.blueNavy,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(width: 5),
+        SizedBox(
+          width: 58,
+          child: GlossaProgressBar(
+            progress: enemyHealth,
+            height: 7,
+            animationDuration: const Duration(milliseconds: 240),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _HitFlash extends StatelessWidget {
   const _HitFlash({required this.opacity, required this.child});
 
@@ -1757,6 +1835,7 @@ class _BattleMetrics {
     Size size, {
     required CombatCharacterDefinition hero,
     CombatCharacterDefinition? enemy,
+    double? groundLineFactor,
   }) {
     final width = size.width;
     final height = size.height;
@@ -1773,11 +1852,16 @@ class _BattleMetrics {
     final heroCenterX = math.max(heroWidth / 2 + 5, width * 0.25);
     final enemyCenterX = math.min(width - enemyWidth / 2 - 5, width * 0.75);
     final separation = math.max(0.0, enemyCenterX - heroCenterX);
+    // A hosted arena aligns the ground line with the ground band of the
+    // surrounding HUD; the standalone arena keeps its own platform.
+    final groundY = groundLineFactor == null
+        ? height - groundHeight
+        : height * (1 - groundLineFactor.clamp(0.0, 0.9));
 
     return _BattleMetrics(
       battleHeight: height,
       groundHeight: groundHeight,
-      groundY: height - groundHeight,
+      groundY: groundY,
       heroWidth: heroWidth,
       heroHeight: heroHeight,
       heroBaseline: hero.clipBaseline,

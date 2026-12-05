@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../app/theme/glossa_colors.dart';
 import '../../core/constants/spacing.dart';
 import '../motion/glossa_motion.dart';
@@ -35,6 +37,7 @@ class _GlossaButtonState extends State<GlossaButton> {
   bool _isPressed = false;
   bool _isDebouncing = false;
   bool _isProcessing = false;
+  Timer? _debounceTimer;
 
   bool get _effectiveLoading => widget.isLoading || _isProcessing;
   bool get _isEnabled => widget.onPressed != null && !_effectiveLoading;
@@ -113,10 +116,20 @@ class _GlossaButtonState extends State<GlossaButton> {
         }
       }
     } else {
-      Future.delayed(const Duration(milliseconds: 300), () {
+      // The debounce timer is owned by this state so it can be cancelled
+      // when the button leaves the tree. An uncancelled timer would keep the
+      // test binding (and a real frame scheduler) busy after disposal.
+      _debounceTimer?.cancel();
+      _debounceTimer = Timer(const Duration(milliseconds: 300), () {
         if (mounted) _isDebouncing = false;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    super.dispose();
   }
 
   @override

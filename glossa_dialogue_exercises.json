@@ -1,0 +1,1834 @@
+{
+  "schema_version": "1.0.0",
+  "content_id": "glossa_newari_dialogue_bank",
+  "language": "newari",
+  "display_language": "English",
+  "description": "English conversations with Newari vocabulary responses. Blank answers reference the existing curriculum word bank by word_id.",
+  "characters": [
+    {
+      "id": "asha",
+      "name": "Asha",
+      "role": "Curious learner",
+      "personality": "Friendly, curious, and enthusiastic about learning Newari.",
+      "dialogue_style": "Asks practical questions and tries to use newly learned words."
+    },
+    {
+      "id": "nabin",
+      "name": "Nabin",
+      "role": "Newari-speaking friend",
+      "personality": "Patient, encouraging, and helpful.",
+      "dialogue_style": "Guides Asha through vocabulary practice."
+    }
+  ],
+  "implementation": {
+    "exercise_type": "dialogueComplete",
+    "answer_storage": "Store one selected option for the single blank in each dialogue exercise, graded against blank.target_word_id.",
+    "options_storage": "Each dialogue exercise has one shared options_word_ids list of 5-6 word IDs. The learner selects one tile for the exercise blank and can tap it again to clear the selection.",
+    "availability_rule": "Options use words introduced by the current lesson where possible. L01 uses two L02 words as distractors to reach the required minimum of five options.",
+    "display_rule": "Create two separate dialogue exercises per lesson, each with exactly one blank question. Render dialogue text in English; reveal Newari script, romanisation, and English meaning beside the answered blank.",
+    "validation": "All Newari vocabulary is sourced from the supplied curriculum. English dialogue is newly authored. Newari vocabulary source is marked unverified; native-speaker review is required before publishing.",
+    "exercise_split": "The first original question is exercise E05; the second is exercise E05B. Each is worth 1 XP, preserving the former dialogue exercise XP total."
+  },
+  "exercises": [
+    {
+      "id": "L01-E05",
+      "type": "dialogueComplete",
+      "title": "First Words – Conversation (1/2)",
+      "lesson_id": "L01",
+      "unit_id": "U1",
+      "scenario": "Asha and Nabin meet before class.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L01-T01",
+          "speaker_id": "asha",
+          "text": "Hey Nabin! How do I greet someone in Newari?"
+        },
+        {
+          "id": "L01-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L01-D01",
+            "hint_en": "Hello",
+            "target_word_id": "w01"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w02",
+        "w03",
+        "w01",
+        "w04",
+        "w05"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L01-E05B",
+      "type": "dialogueComplete",
+      "title": "First Words – Conversation (2/2)",
+      "lesson_id": "L01",
+      "unit_id": "U1",
+      "scenario": "Asha and Nabin meet before class.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L01-T03",
+          "speaker_id": "nabin",
+          "text": "And what would I say to thank someone?"
+        },
+        {
+          "id": "L01-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L01-D02",
+            "hint_en": "Thank you",
+            "target_word_id": "w02"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w02",
+        "w03",
+        "w01",
+        "w04",
+        "w05"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L02-E05",
+      "type": "dialogueComplete",
+      "title": "No, Good, Fine – Conversation (1/2)",
+      "lesson_id": "L02",
+      "unit_id": "U1",
+      "scenario": "Asha asks Nabin how to describe how she is feeling.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L02-T01",
+          "speaker_id": "asha",
+          "text": "How do I answer if someone asks whether things are good?"
+        },
+        {
+          "id": "L02-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L02-D01",
+            "hint_en": "Good",
+            "target_word_id": "w05"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w02",
+        "w03",
+        "w05",
+        "w01",
+        "w06"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L02-E05B",
+      "type": "dialogueComplete",
+      "title": "No, Good, Fine – Conversation (2/2)",
+      "lesson_id": "L02",
+      "unit_id": "U1",
+      "scenario": "Asha asks Nabin how to describe how she is feeling.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L02-T03",
+          "speaker_id": "nabin",
+          "text": "And how do I say that I am doing fine?"
+        },
+        {
+          "id": "L02-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L02-D02",
+            "hint_en": "Well / fine",
+            "target_word_id": "w06"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w02",
+        "w03",
+        "w05",
+        "w01",
+        "w06"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L03-E05",
+      "type": "dialogueComplete",
+      "title": "Me and You – Conversation (1/2)",
+      "lesson_id": "L03",
+      "unit_id": "U1",
+      "scenario": "Asha practises introducing herself and addressing Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L03-T01",
+          "speaker_id": "nabin",
+          "text": "If you talk about yourself, what is the Newari word for “I”?"
+        },
+        {
+          "id": "L03-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L03-D01",
+            "hint_en": "I",
+            "target_word_id": "w07"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w06",
+        "w07",
+        "w04",
+        "w05",
+        "w08"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L03-E05B",
+      "type": "dialogueComplete",
+      "title": "Me and You – Conversation (2/2)",
+      "lesson_id": "L03",
+      "unit_id": "U1",
+      "scenario": "Asha practises introducing herself and addressing Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L03-T03",
+          "speaker_id": "asha",
+          "text": "And what word means “you”?"
+        },
+        {
+          "id": "L03-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L03-D02",
+            "hint_en": "You",
+            "target_word_id": "w08"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w06",
+        "w07",
+        "w04",
+        "w05",
+        "w08"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L04-E05",
+      "type": "dialogueComplete",
+      "title": "Asking Questions – Conversation (1/2)",
+      "lesson_id": "L04",
+      "unit_id": "U1",
+      "scenario": "Asha and Nabin practise asking basic questions.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L04-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari word for “who”?"
+        },
+        {
+          "id": "L04-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L04-D01",
+            "hint_en": "Who",
+            "target_word_id": "w11"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w11",
+        "w07",
+        "w08",
+        "w09",
+        "w10"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L04-E05B",
+      "type": "dialogueComplete",
+      "title": "Asking Questions – Conversation (2/2)",
+      "lesson_id": "L04",
+      "unit_id": "U1",
+      "scenario": "Asha and Nabin practise asking basic questions.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L04-T03",
+          "speaker_id": "nabin",
+          "text": "And what is the word for “what”?"
+        },
+        {
+          "id": "L04-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L04-D02",
+            "hint_en": "What",
+            "target_word_id": "w10"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w11",
+        "w07",
+        "w08",
+        "w09",
+        "w10"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L05-E05",
+      "type": "dialogueComplete",
+      "title": "Match: Greetings – Conversation (1/2)",
+      "lesson_id": "L05",
+      "unit_id": "U1",
+      "scenario": "Asha reviews greetings and simple responses with Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L05-T01",
+          "speaker_id": "nabin",
+          "text": "Let’s review. What do you say when you greet someone?"
+        },
+        {
+          "id": "L05-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L05-D01",
+            "hint_en": "Hello",
+            "target_word_id": "w01"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w08",
+        "w09",
+        "w10",
+        "w01",
+        "w05"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L05-E05B",
+      "type": "dialogueComplete",
+      "title": "Match: Greetings – Conversation (2/2)",
+      "lesson_id": "L05",
+      "unit_id": "U1",
+      "scenario": "Asha reviews greetings and simple responses with Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L05-T03",
+          "speaker_id": "asha",
+          "text": "How do you say that something is good?"
+        },
+        {
+          "id": "L05-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L05-D02",
+            "hint_en": "Good",
+            "target_word_id": "w05"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w08",
+        "w09",
+        "w10",
+        "w01",
+        "w05"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L06-E05",
+      "type": "dialogueComplete",
+      "title": "Parents and Elders – Conversation (1/2)",
+      "lesson_id": "L06",
+      "unit_id": "U2",
+      "scenario": "Asha shows Nabin a family photograph.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L06-T01",
+          "speaker_id": "asha",
+          "text": "This is my mother. What is the Newari word for “mother”?"
+        },
+        {
+          "id": "L06-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L06-D01",
+            "hint_en": "Mother",
+            "target_word_id": "w13"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w12",
+        "w14",
+        "w13",
+        "w11",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L06-E05B",
+      "type": "dialogueComplete",
+      "title": "Parents and Elders – Conversation (2/2)",
+      "lesson_id": "L06",
+      "unit_id": "U2",
+      "scenario": "Asha shows Nabin a family photograph.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L06-T03",
+          "speaker_id": "nabin",
+          "text": "And what is the word for “father”?"
+        },
+        {
+          "id": "L06-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L06-D02",
+            "hint_en": "Father",
+            "target_word_id": "w14"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w12",
+        "w14",
+        "w13",
+        "w11",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L07-E05",
+      "type": "dialogueComplete",
+      "title": "Younger Ones – Conversation (1/2)",
+      "lesson_id": "L07",
+      "unit_id": "U2",
+      "scenario": "Asha and Nabin talk about their younger siblings.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L07-T01",
+          "speaker_id": "nabin",
+          "text": "How do you say “younger brother” in Newari?"
+        },
+        {
+          "id": "L07-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L07-D01",
+            "hint_en": "Younger brother",
+            "target_word_id": "w17"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w18",
+        "w17",
+        "w15",
+        "w16",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L07-E05B",
+      "type": "dialogueComplete",
+      "title": "Younger Ones – Conversation (2/2)",
+      "lesson_id": "L07",
+      "unit_id": "U2",
+      "scenario": "Asha and Nabin talk about their younger siblings.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L07-T03",
+          "speaker_id": "asha",
+          "text": "And what is the word for “younger sister”?"
+        },
+        {
+          "id": "L07-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L07-D02",
+            "hint_en": "Younger sister",
+            "target_word_id": "w18"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w18",
+        "w17",
+        "w15",
+        "w16",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L08-E05",
+      "type": "dialogueComplete",
+      "title": "People – Conversation (1/2)",
+      "lesson_id": "L08",
+      "unit_id": "U2",
+      "scenario": "Asha and Nabin identify people in a family picture.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L08-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari word for “child”?"
+        },
+        {
+          "id": "L08-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L08-D01",
+            "hint_en": "Child",
+            "target_word_id": "w21"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w21",
+        "w19",
+        "w20",
+        "w22",
+        "w23"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L08-E05B",
+      "type": "dialogueComplete",
+      "title": "People – Conversation (2/2)",
+      "lesson_id": "L08",
+      "unit_id": "U2",
+      "scenario": "Asha and Nabin identify people in a family picture.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L08-T03",
+          "speaker_id": "nabin",
+          "text": "How do you say “woman”?"
+        },
+        {
+          "id": "L08-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L08-D02",
+            "hint_en": "Woman",
+            "target_word_id": "w23"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w21",
+        "w19",
+        "w20",
+        "w22",
+        "w23"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L09-E05",
+      "type": "dialogueComplete",
+      "title": "This and My – Conversation (1/2)",
+      "lesson_id": "L09",
+      "unit_id": "U2",
+      "scenario": "Asha describes a family photograph.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L09-T01",
+          "speaker_id": "nabin",
+          "text": "How do you say “this” in Newari?"
+        },
+        {
+          "id": "L09-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L09-D01",
+            "hint_en": "This",
+            "target_word_id": "w25"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w23",
+        "w24",
+        "w26",
+        "w25",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L09-E05B",
+      "type": "dialogueComplete",
+      "title": "This and My – Conversation (2/2)",
+      "lesson_id": "L09",
+      "unit_id": "U2",
+      "scenario": "Asha describes a family photograph.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L09-T03",
+          "speaker_id": "asha",
+          "text": "What word means “my”?"
+        },
+        {
+          "id": "L09-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L09-D02",
+            "hint_en": "My",
+            "target_word_id": "w26"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w23",
+        "w24",
+        "w26",
+        "w25",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L10-E05",
+      "type": "dialogueComplete",
+      "title": "Match: Family – Conversation (1/2)",
+      "lesson_id": "L10",
+      "unit_id": "U2",
+      "scenario": "Asha reviews family vocabulary with Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L10-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari word for “mother”?"
+        },
+        {
+          "id": "L10-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L10-D01",
+            "hint_en": "Mother",
+            "target_word_id": "w13"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w25",
+        "w26",
+        "w13",
+        "w24",
+        "w17"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L10-E05B",
+      "type": "dialogueComplete",
+      "title": "Match: Family – Conversation (2/2)",
+      "lesson_id": "L10",
+      "unit_id": "U2",
+      "scenario": "Asha reviews family vocabulary with Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L10-T03",
+          "speaker_id": "nabin",
+          "text": "And how do you say “younger brother”?"
+        },
+        {
+          "id": "L10-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L10-D02",
+            "hint_en": "Younger brother",
+            "target_word_id": "w17"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w25",
+        "w26",
+        "w13",
+        "w24",
+        "w17"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L11-E05",
+      "type": "dialogueComplete",
+      "title": "Numbers 1 to 5 – Conversation (1/2)",
+      "lesson_id": "L11",
+      "unit_id": "U3",
+      "scenario": "Asha and Nabin count objects on a desk.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L11-T01",
+          "speaker_id": "nabin",
+          "text": "What is the Newari word for the number one?"
+        },
+        {
+          "id": "L11-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L11-D01",
+            "hint_en": "One",
+            "target_word_id": "w29"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w31",
+        "w29",
+        "w28",
+        "w30",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L11-E05B",
+      "type": "dialogueComplete",
+      "title": "Numbers 1 to 5 – Conversation (2/2)",
+      "lesson_id": "L11",
+      "unit_id": "U3",
+      "scenario": "Asha and Nabin count objects on a desk.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L11-T03",
+          "speaker_id": "asha",
+          "text": "And how do you say two?"
+        },
+        {
+          "id": "L11-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L11-D02",
+            "hint_en": "Two",
+            "target_word_id": "w30"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w31",
+        "w29",
+        "w28",
+        "w30",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L12-E05",
+      "type": "dialogueComplete",
+      "title": "Numbers 6 to 10 – Conversation (1/2)",
+      "lesson_id": "L12",
+      "unit_id": "U3",
+      "scenario": "Asha continues practising numbers with Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L12-T01",
+          "speaker_id": "asha",
+          "text": "What comes after five? How do you say six?"
+        },
+        {
+          "id": "L12-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L12-D01",
+            "hint_en": "Six",
+            "target_word_id": "w40"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w40",
+        "w33",
+        "w41",
+        "w42",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L12-E05B",
+      "type": "dialogueComplete",
+      "title": "Numbers 6 to 10 – Conversation (2/2)",
+      "lesson_id": "L12",
+      "unit_id": "U3",
+      "scenario": "Asha continues practising numbers with Nabin.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L12-T03",
+          "speaker_id": "nabin",
+          "text": "And what is the word for seven?"
+        },
+        {
+          "id": "L12-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L12-D02",
+            "hint_en": "Seven",
+            "target_word_id": "w41"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w40",
+        "w33",
+        "w41",
+        "w42",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L13-E05",
+      "type": "dialogueComplete",
+      "title": "Colors and Things – Conversation (1/2)",
+      "lesson_id": "L13",
+      "unit_id": "U3",
+      "scenario": "Asha and Nabin describe objects around them.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L13-T01",
+          "speaker_id": "nabin",
+          "text": "What is the Newari word for the colour red?"
+        },
+        {
+          "id": "L13-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L13-D01",
+            "hint_en": "Red",
+            "target_word_id": "w34"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w43",
+        "w44",
+        "w35",
+        "w34",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L13-E05B",
+      "type": "dialogueComplete",
+      "title": "Colors and Things – Conversation (2/2)",
+      "lesson_id": "L13",
+      "unit_id": "U3",
+      "scenario": "Asha and Nabin describe objects around them.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L13-T03",
+          "speaker_id": "asha",
+          "text": "And what is the word for white?"
+        },
+        {
+          "id": "L13-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L13-D02",
+            "hint_en": "White",
+            "target_word_id": "w35"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w43",
+        "w44",
+        "w35",
+        "w34",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L14-E05",
+      "type": "dialogueComplete",
+      "title": "More Things – Conversation (1/2)",
+      "lesson_id": "L14",
+      "unit_id": "U3",
+      "scenario": "Asha and Nabin look at items on a table.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L14-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari word for a bowl?"
+        },
+        {
+          "id": "L14-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L14-D01",
+            "hint_en": "Bowl",
+            "target_word_id": "w38"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w36",
+        "w37",
+        "w38",
+        "w35",
+        "w39"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L14-E05B",
+      "type": "dialogueComplete",
+      "title": "More Things – Conversation (2/2)",
+      "lesson_id": "L14",
+      "unit_id": "U3",
+      "scenario": "Asha and Nabin look at items on a table.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L14-T03",
+          "speaker_id": "nabin",
+          "text": "What word can mean paper or book?"
+        },
+        {
+          "id": "L14-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L14-D02",
+            "hint_en": "Paper / book",
+            "target_word_id": "w39"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w36",
+        "w37",
+        "w38",
+        "w35",
+        "w39"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L15-E05",
+      "type": "dialogueComplete",
+      "title": "Match: Numbers & Colors – Conversation (1/2)",
+      "lesson_id": "L15",
+      "unit_id": "U3",
+      "scenario": "Asha reviews numbers, colours, and familiar objects.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L15-T01",
+          "speaker_id": "nabin",
+          "text": "How do you say five in Newari?"
+        },
+        {
+          "id": "L15-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L15-D01",
+            "hint_en": "Five",
+            "target_word_id": "w33"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w38",
+        "w33",
+        "w36",
+        "w37",
+        "w35"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L15-E05B",
+      "type": "dialogueComplete",
+      "title": "Match: Numbers & Colors – Conversation (2/2)",
+      "lesson_id": "L15",
+      "unit_id": "U3",
+      "scenario": "Asha reviews numbers, colours, and familiar objects.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L15-T03",
+          "speaker_id": "asha",
+          "text": "What is the word for white?"
+        },
+        {
+          "id": "L15-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L15-D02",
+            "hint_en": "White",
+            "target_word_id": "w35"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w38",
+        "w33",
+        "w36",
+        "w37",
+        "w35"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L16-E05",
+      "type": "dialogueComplete",
+      "title": "Rice, Tea, Meat – Conversation (1/2)",
+      "lesson_id": "L16",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin prepare a meal together.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L16-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari word for cooked rice?"
+        },
+        {
+          "id": "L16-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L16-D01",
+            "hint_en": "Cooked rice",
+            "target_word_id": "w46"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w46",
+        "w38",
+        "w39",
+        "w45",
+        "w47"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L16-E05B",
+      "type": "dialogueComplete",
+      "title": "Rice, Tea, Meat – Conversation (2/2)",
+      "lesson_id": "L16",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin prepare a meal together.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L16-T03",
+          "speaker_id": "nabin",
+          "text": "What do you call tea?"
+        },
+        {
+          "id": "L16-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L16-D02",
+            "hint_en": "Tea",
+            "target_word_id": "w47"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w46",
+        "w38",
+        "w39",
+        "w45",
+        "w47"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L17-E05",
+      "type": "dialogueComplete",
+      "title": "Fish and Eating – Conversation (1/2)",
+      "lesson_id": "L17",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin talk about the food on the table.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L17-T01",
+          "speaker_id": "nabin",
+          "text": "What is the Newari word for fish?"
+        },
+        {
+          "id": "L17-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L17-D01",
+            "hint_en": "Fish",
+            "target_word_id": "w49"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w46",
+        "w47",
+        "w48",
+        "w49",
+        "w50"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L17-E05B",
+      "type": "dialogueComplete",
+      "title": "Fish and Eating – Conversation (2/2)",
+      "lesson_id": "L17",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin talk about the food on the table.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L17-T03",
+          "speaker_id": "asha",
+          "text": "What do you call beaten rice?"
+        },
+        {
+          "id": "L17-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L17-D02",
+            "hint_en": "Beaten rice",
+            "target_word_id": "w50"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w46",
+        "w47",
+        "w48",
+        "w49",
+        "w50"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L18-E05",
+      "type": "dialogueComplete",
+      "title": "Drink, Give, Take – Conversation (1/2)",
+      "lesson_id": "L18",
+      "unit_id": "U4",
+      "scenario": "Asha helps Nabin serve food and drinks.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L18-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari verb for “to drink”?"
+        },
+        {
+          "id": "L18-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L18-D01",
+            "hint_en": "To drink",
+            "target_word_id": "w52"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w50",
+        "w51",
+        "w52",
+        "w49",
+        "w53"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L18-E05B",
+      "type": "dialogueComplete",
+      "title": "Drink, Give, Take – Conversation (2/2)",
+      "lesson_id": "L18",
+      "unit_id": "U4",
+      "scenario": "Asha helps Nabin serve food and drinks.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L18-T03",
+          "speaker_id": "nabin",
+          "text": "What is the verb “to give”?"
+        },
+        {
+          "id": "L18-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L18-D02",
+            "hint_en": "To give",
+            "target_word_id": "w53"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w50",
+        "w51",
+        "w52",
+        "w49",
+        "w53"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L19-E05",
+      "type": "dialogueComplete",
+      "title": "Big and Small – Conversation (1/2)",
+      "lesson_id": "L19",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin compare two objects.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L19-T01",
+          "speaker_id": "nabin",
+          "text": "How do you say “big” in Newari?"
+        },
+        {
+          "id": "L19-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L19-D01",
+            "hint_en": "Big",
+            "target_word_id": "w55"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w53",
+        "w55",
+        "w51",
+        "w52",
+        "w56"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L19-E05B",
+      "type": "dialogueComplete",
+      "title": "Big and Small – Conversation (2/2)",
+      "lesson_id": "L19",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin compare two objects.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L19-T03",
+          "speaker_id": "asha",
+          "text": "And what is the word for “small”?"
+        },
+        {
+          "id": "L19-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L19-D02",
+            "hint_en": "Small",
+            "target_word_id": "w56"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w53",
+        "w55",
+        "w51",
+        "w52",
+        "w56"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L20-E05",
+      "type": "dialogueComplete",
+      "title": "Match: At the Table – Conversation (1/2)",
+      "lesson_id": "L20",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin review food and action vocabulary at the table.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L20-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari word for fish?"
+        },
+        {
+          "id": "L20-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L20-D01",
+            "hint_en": "Fish",
+            "target_word_id": "w49"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w49",
+        "w52",
+        "w53",
+        "w54",
+        "w51"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L20-E05B",
+      "type": "dialogueComplete",
+      "title": "Match: At the Table – Conversation (2/2)",
+      "lesson_id": "L20",
+      "unit_id": "U4",
+      "scenario": "Asha and Nabin review food and action vocabulary at the table.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L20-T03",
+          "speaker_id": "nabin",
+          "text": "What is the verb “to eat”?"
+        },
+        {
+          "id": "L20-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L20-D02",
+            "hint_en": "To eat",
+            "target_word_id": "w51"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w49",
+        "w52",
+        "w53",
+        "w54",
+        "w51"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L21-E05",
+      "type": "dialogueComplete",
+      "title": "Around Home – Conversation (1/2)",
+      "lesson_id": "L21",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin look around a house and its surroundings.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L21-T01",
+          "speaker_id": "nabin",
+          "text": "What is the Newari word for a door?"
+        },
+        {
+          "id": "L21-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L21-D01",
+            "hint_en": "Door",
+            "target_word_id": "w57"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w55",
+        "w56",
+        "w58",
+        "w57",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L21-E05B",
+      "type": "dialogueComplete",
+      "title": "Around Home – Conversation (2/2)",
+      "lesson_id": "L21",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin look around a house and its surroundings.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L21-T03",
+          "speaker_id": "asha",
+          "text": "What do you call a road?"
+        },
+        {
+          "id": "L21-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L21-D02",
+            "hint_en": "Road",
+            "target_word_id": "w58"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w55",
+        "w56",
+        "w58",
+        "w57",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L22-E05",
+      "type": "dialogueComplete",
+      "title": "Fire, Where, Read – Conversation (1/2)",
+      "lesson_id": "L22",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin discuss a place and what people do there.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L22-T01",
+          "speaker_id": "asha",
+          "text": "How do you ask “where” in Newari?"
+        },
+        {
+          "id": "L22-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L22-D01",
+            "hint_en": "Where",
+            "target_word_id": "w62"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w59",
+        "w60",
+        "w62",
+        "w58",
+        "w61"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L22-E05B",
+      "type": "dialogueComplete",
+      "title": "Fire, Where, Read – Conversation (2/2)",
+      "lesson_id": "L22",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin discuss a place and what people do there.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L22-T03",
+          "speaker_id": "nabin",
+          "text": "What is the Newari word for fire?"
+        },
+        {
+          "id": "L22-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L22-D02",
+            "hint_en": "Fire",
+            "target_word_id": "w61"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w59",
+        "w60",
+        "w62",
+        "w58",
+        "w61"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L23-E05",
+      "type": "dialogueComplete",
+      "title": "Going and Doing – Conversation (1/2)",
+      "lesson_id": "L23",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin talk about moving between places and doing activities.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L23-T01",
+          "speaker_id": "nabin",
+          "text": "What is the Newari verb for “to go”?"
+        },
+        {
+          "id": "L23-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L23-D01",
+            "hint_en": "To go",
+            "target_word_id": "w64"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w65",
+        "w64",
+        "w62",
+        "w63",
+        "w01"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L23-E05B",
+      "type": "dialogueComplete",
+      "title": "Going and Doing – Conversation (2/2)",
+      "lesson_id": "L23",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin talk about moving between places and doing activities.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L23-T03",
+          "speaker_id": "asha",
+          "text": "And what is the verb “to come”?"
+        },
+        {
+          "id": "L23-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L23-D02",
+            "hint_en": "To come",
+            "target_word_id": "w65"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w65",
+        "w64",
+        "w62",
+        "w63",
+        "w01"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L24-E05",
+      "type": "dialogueComplete",
+      "title": "Seeing and Writing – Conversation (1/2)",
+      "lesson_id": "L24",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin talk about studying and keeping notes.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L24-T01",
+          "speaker_id": "asha",
+          "text": "What is the Newari word for “today”?"
+        },
+        {
+          "id": "L24-T02",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L24-D01",
+            "hint_en": "Today",
+            "target_word_id": "w69"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w69",
+        "w65",
+        "w66",
+        "w67",
+        "w68"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L24-E05B",
+      "type": "dialogueComplete",
+      "title": "Seeing and Writing – Conversation (2/2)",
+      "lesson_id": "L24",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin talk about studying and keeping notes.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L24-T03",
+          "speaker_id": "nabin",
+          "text": "What is the verb “to see”?"
+        },
+        {
+          "id": "L24-T04",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L24-D02",
+            "hint_en": "To see",
+            "target_word_id": "w68"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w69",
+        "w65",
+        "w66",
+        "w67",
+        "w68"
+      ],
+      "question_number": 2
+    },
+    {
+      "id": "L25-E05",
+      "type": "dialogueComplete",
+      "title": "Match: A Day in Newari – Conversation (1/2)",
+      "lesson_id": "L25",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin review words for a day out and studying.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L25-T01",
+          "speaker_id": "nabin",
+          "text": "How do you say “where”?"
+        },
+        {
+          "id": "L25-T02",
+          "speaker_id": "asha",
+          "blank": {
+            "id": "L25-D01",
+            "hint_en": "Where",
+            "target_word_id": "w62"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w66",
+        "w67",
+        "w68",
+        "w62",
+        "w64"
+      ],
+      "question_number": 1
+    },
+    {
+      "id": "L25-E05B",
+      "type": "dialogueComplete",
+      "title": "Match: A Day in Newari – Conversation (2/2)",
+      "lesson_id": "L25",
+      "unit_id": "U5",
+      "scenario": "Asha and Nabin review words for a day out and studying.",
+      "prompt": "Complete the conversation by choosing the correct Newari word for each blank.",
+      "dialogue": [
+        {
+          "id": "L25-T03",
+          "speaker_id": "asha",
+          "text": "What is the verb “to go”?"
+        },
+        {
+          "id": "L25-T04",
+          "speaker_id": "nabin",
+          "blank": {
+            "id": "L25-D02",
+            "hint_en": "To go",
+            "target_word_id": "w64"
+          }
+        }
+      ],
+      "blank_count": 1,
+      "xp": 1,
+      "review_status": "needs_native_speaker_review",
+      "options_word_ids": [
+        "w66",
+        "w67",
+        "w68",
+        "w62",
+        "w64"
+      ],
+      "question_number": 2
+    }
+  ]
+}

@@ -164,7 +164,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           'Streak',
                           '${user.streak}d',
                           Lottie.asset(
-                            'assets/animations/Fire.json',
+                            user.streak == 0
+                                ? 'assets/animations/Freezing.json'
+                                : 'assets/animations/Fire.json',
                             width: 54,
                             height: 54,
                             repeat: true,

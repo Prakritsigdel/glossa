@@ -24,8 +24,27 @@ def compute_hero_stats(completed_lesson_ids: Iterable[str]) -> dict[str, int]:
 
 
 def earned_xp(results: Iterable[dict[str, Any]]) -> int:
-    """Sum source exercise XP only for answers finalized as correct."""
-    return sum(int(result.get("xp", 0)) for result in results if result.get("correct"))
+    """Sum full first-try XP and half XP for corrected review answers."""
+    total = 0
+    for result in results:
+        total += exercise_xp_earned(
+            result.get("xp", 0),
+            correct=bool(result.get("correct")),
+            review_corrected=bool(result.get("review_corrected")),
+        )
+    return total
+
+
+def exercise_xp_earned(
+    xp: int, *, correct: bool, review_corrected: bool
+) -> int:
+    """Return full first-try XP, half review XP, or zero for an unresolved miss."""
+    xp = max(0, int(xp))
+    if correct:
+        return xp
+    if review_corrected:
+        return (xp + 1) // 2
+    return 0
 
 
 def credited_xp(

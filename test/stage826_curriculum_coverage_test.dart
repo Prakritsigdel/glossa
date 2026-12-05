@@ -52,9 +52,37 @@ String _defaultInstruction(String typeString) {
       return 'Name the picture';
     case 'wordToPicture':
       return 'Pick the picture';
+    case 'translate':
+      return 'Translate the word';
+    case 'wordOrder':
+      return 'Build the sentence';
+    case 'dialogueComplete':
+      return 'Complete the dialogue';
     default:
       return 'Complete the exercise';
   }
+}
+
+/// The curriculum stores words by id; the app resolves them into text.
+final Map<String, Map<String, dynamic>> _wordsById = {
+  for (final word in List<Map<String, dynamic>>.from(
+    _loadCurriculumSync()['words'] as List,
+  ))
+    word['id'] as String: word,
+};
+
+AnswerOption _optionFromWord(String id, String wordId, String exerciseId) {
+  final word = _wordsById[wordId];
+  if (word == null) {
+    throw StateError('$exerciseId references the unknown word $wordId');
+  }
+  return AnswerOption(
+    id: id,
+    text: word['newari'] as String,
+    isDevanagari: true,
+    romanization: word['roman'] as String?,
+    meaning: word['english'] as String?,
+  );
 }
 
 Exercise _exerciseFromJson(Map<String, dynamic> source, String lessonId) {
@@ -70,6 +98,8 @@ Exercise _exerciseFromJson(Map<String, dynamic> source, String lessonId) {
   final imageKey = source['image_key'] as String?;
 
   List<AnswerOption> options = [];
+  List<AnswerOption> wordTiles = [];
+  List<Map<String, dynamic>>? dialogueStructure;
   if (typeString == 'matchWords') {
     final pairs = source['pairs'] as List;
     for (final pair in pairs) {
@@ -106,6 +136,58 @@ Exercise _exerciseFromJson(Map<String, dynamic> source, String lessonId) {
         ),
       );
     }
+  } else if (typeString == 'translate' || typeString == 'wordOrder') {
+    // Word-tile exercises reference the curriculum vocabulary by id.
+    final opts = source['options'] as List;
+    for (var i = 0; i < opts.length; i++) {
+      final opt = opts[i] as Map<String, dynamic>;
+      options.add(
+        _optionFromWord('$id-O${i + 1}', opt['word_id'] as String, id),
+      );
+    }
+    final tiles = (source['word_tiles'] as List?) ?? const [];
+    for (final tile in tiles) {
+      final tileMap = tile as Map<String, dynamic>;
+      wordTiles.add(
+        _optionFromWord(
+          '$id-${tileMap['id']}',
+          tileMap['word_id'] as String,
+          id,
+        ),
+      );
+    }
+  } else if (typeString == 'dialogueComplete') {
+    final opts = source['options'] as List;
+    for (var i = 0; i < opts.length; i++) {
+      final opt = opts[i] as Map<String, dynamic>;
+      options.add(
+        _optionFromWord(
+          '$id-D-${opt['word_id']}',
+          opt['word_id'] as String,
+          id,
+        ),
+      );
+    }
+    // The runtime dialogue structure carries exactly one blank that the
+    // learner has to fill with one of the shared options.
+    final lines = source['dialogue_structure'] as List;
+    final blankIndex = lines.indexWhere(
+      (line) => (line as Map<String, dynamic>)['missing'] == true,
+    );
+    final answerWordId =
+        opts[(source['answer_index'] as int? ?? 0)]['word_id'] as String;
+    dialogueStructure = <Map<String, dynamic>>[];
+    for (var index = 0; index < lines.length; index++) {
+      final line = Map<String, dynamic>.from(lines[index] as Map);
+      if (index == blankIndex) {
+        line['blank'] = <String, dynamic>{
+          'id': '$id-blank-1',
+          'hint_en': _wordsById[answerWordId]?['english'] as String? ?? '',
+          'target_word_id': answerWordId,
+        };
+      }
+      dialogueStructure.add(line);
+    }
   } else {
     final opts = source['options'] as List;
     for (var i = 0; i < opts.length; i++) {
@@ -130,6 +212,8 @@ Exercise _exerciseFromJson(Map<String, dynamic> source, String lessonId) {
     prompt: prompt,
     imageKey: imageKey,
     options: options,
+    wordTiles: wordTiles,
+    dialogueStructure: dialogueStructure,
     newariScript: source['newari_script'] as String?,
     romanization: source['romanization'] as String?,
     layout: source['layout'] as Map<String, dynamic>?,

@@ -45,6 +45,7 @@ services:
     volumes:
       - ./newari_vocabulary.xlsx:/newari_vocabulary.xlsx:ro
       - ./newari_lessons_content.json:/newari_lessons_content.json:ro
+      - ./glossa_dialogue_exercises.json:/glossa_dialogue_exercises.json:ro
     depends_on:
       db:
         condition: service_healthy

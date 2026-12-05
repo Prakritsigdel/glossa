@@ -32,16 +32,16 @@ class LessonEnemy {
   final bool isFinalBoss;
 
   static const Map<String, LessonEnemy> byLessonId = {
-    // Unit 1 — Greetings.
+    // Unit 1 ΓÇö Greetings.
     'L01': LessonEnemy(
       id: CombatCharacterIds.greenSlime,
       name: 'Green Slime',
       asset: AssetPaths.greenSlime,
     ),
     'L02': LessonEnemy(
-      id: CombatCharacterIds.grumpyGoblin,
-      name: 'Grumpy Goblin',
-      asset: AssetPaths.grumpyGoblin,
+      id: CombatCharacterIds.greenSlime,
+      name: 'Green Slime',
+      asset: AssetPaths.greenSlime,
     ),
     'L03': LessonEnemy(
       id: CombatCharacterIds.webSpider,
@@ -58,16 +58,16 @@ class LessonEnemy {
       name: 'Cyclops',
       asset: AssetPaths.cyclops,
     ),
-    // Unit 2 — Family.
+    // Unit 2 ΓÇö Family.
     'L06': LessonEnemy(
       id: CombatCharacterIds.boneSkeleton,
       name: 'Bone Skeleton',
       asset: AssetPaths.boneSkeleton,
     ),
     'L07': LessonEnemy(
-      id: CombatCharacterIds.redMushroom,
-      name: 'Red Mushroom',
-      asset: AssetPaths.redMushroom,
+      id: CombatCharacterIds.boneSkeleton,
+      name: 'Bone Skeleton',
+      asset: AssetPaths.boneSkeleton,
     ),
     'L08': LessonEnemy(
       id: CombatCharacterIds.hungryRat,
@@ -84,16 +84,16 @@ class LessonEnemy {
       name: 'Minotaur',
       asset: AssetPaths.minotaur,
     ),
-    // Unit 3 — Numbers & Colors.
+    // Unit 3 ΓÇö Numbers & Colors.
     'L11': LessonEnemy(
       id: CombatCharacterIds.sandScorpion,
       name: 'Sand Scorpion',
       asset: AssetPaths.sandScorpion,
     ),
     'L12': LessonEnemy(
-      id: CombatCharacterIds.littleImp,
-      name: 'Little Imp',
-      asset: AssetPaths.littleImp,
+      id: CombatCharacterIds.sandScorpion,
+      name: 'Sand Scorpion',
+      asset: AssetPaths.sandScorpion,
     ),
     'L13': LessonEnemy(
       id: CombatCharacterIds.greenSlime,
@@ -110,16 +110,16 @@ class LessonEnemy {
       name: 'Medusa',
       asset: AssetPaths.medusa,
     ),
-    // Unit 4 — Food & Drinks.
+    // Unit 4 ΓÇö Food & Drinks.
     'L16': LessonEnemy(
       id: CombatCharacterIds.webSpider,
       name: 'Web Spider',
       asset: AssetPaths.webSpider,
     ),
     'L17': LessonEnemy(
-      id: CombatCharacterIds.nightBat,
-      name: 'Night Bat',
-      asset: AssetPaths.nightBat,
+      id: CombatCharacterIds.webSpider,
+      name: 'Web Spider',
+      asset: AssetPaths.webSpider,
     ),
     'L18': LessonEnemy(
       id: CombatCharacterIds.boneSkeleton,
@@ -136,16 +136,16 @@ class LessonEnemy {
       name: 'Hydra',
       asset: AssetPaths.hydra,
     ),
-    // Unit 5 — Home & Routines.
+    // Unit 5 ΓÇö Home & Routines.
     'L21': LessonEnemy(
       id: CombatCharacterIds.hungryRat,
       name: 'Hungry Rat',
       asset: AssetPaths.hungryRat,
     ),
     'L22': LessonEnemy(
-      id: CombatCharacterIds.greedyGhost,
-      name: 'Greedy Ghost',
-      asset: AssetPaths.greedyGhost,
+      id: CombatCharacterIds.hungryRat,
+      name: 'Hungry Rat',
+      asset: AssetPaths.hungryRat,
     ),
     'L23': LessonEnemy(
       id: CombatCharacterIds.sandScorpion,

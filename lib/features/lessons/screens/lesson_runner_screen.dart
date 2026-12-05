@@ -14,6 +14,9 @@ import 'package:glossa_app/core/widgets/simple_illustration.dart';
 import 'package:glossa_app/features/lessons/widgets/battle_combat.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
+import 'package:glossa_app/features/lessons/widgets/translate_widget.dart';
+import 'package:glossa_app/features/lessons/widgets/word_order_widget.dart';
+import 'package:glossa_app/features/lessons/widgets/dialogue_complete_widget.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -160,7 +163,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
       builder: (_) => AlertDialog(
         title: const Text('Leave lesson?'),
         content: const Text(
-          'Your answers are saved. You can resume this lesson later.',
+          'Your lesson progress is saved after you finish all exercises. Leaving now will restart this lesson next time.',
         ),
         actions: [
           TextButton(
@@ -170,8 +173,18 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              ref.read(gameStateProvider.notifier).resetLesson();
-              context.go(AppRoutes.townLoading);
+              unawaited(() async {
+                try {
+                  await ref
+                      .read(gameStateProvider.notifier)
+                      .abandonCurrentLessonRun();
+                } catch (_) {
+                  // Starting the lesson again also discards any stale run.
+                }
+                if (!mounted) return;
+                ref.read(gameStateProvider.notifier).resetLesson();
+                context.go(AppRoutes.townLoading);
+              }());
             },
             child: const Text('Leave'),
           ),
@@ -232,7 +245,8 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
       await ref.read(gameStateProvider.notifier).completeLesson();
       if (!mounted) return;
       // Show the final combat beat before the results screen; completion,
-      // rewards and navigation destinations are unchanged.
+      // rewards and navigation destinations are unchanged. A failed
+      // checkpoint plays the hero defeat, never an enemy defeat.
       final passed = ref.read(gameStateProvider).lastPassed;
       final arena = _arenaKey.currentState;
       if (arena != null) {
@@ -281,8 +295,8 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     }
 
     Exercise? exercise;
-    var exerciseProgress = 0.0;
-    var progressLabel = '';
+    var currentStep = 0;
+    var totalSteps = 0;
     if (gs.isReviewingMistakes) {
       final reviewId = gs.reviewQueue.isEmpty ? null : gs.reviewQueue.first;
       for (final item in gs.exercises) {
@@ -292,19 +306,24 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
         }
       }
       final completedReviews = gs.reviewTotalCount - gs.reviewQueue.length;
-      exerciseProgress = gs.reviewTotalCount == 0
-          ? 0
-          : (completedReviews + 1) / gs.reviewTotalCount;
-      progressLabel =
-          'Review ${completedReviews + 1} of ${gs.reviewTotalCount} · ${gs.reviewQueue.length} remaining';
+      totalSteps = gs.reviewTotalCount;
+      currentStep = completedReviews + 1;
     } else if (gs.currentExerciseIndex >= 0 &&
         gs.currentExerciseIndex < gs.exercises.length) {
       exercise = gs.exercises[gs.currentExerciseIndex];
-      exerciseProgress = (gs.currentExerciseIndex + 1) / gs.exercises.length;
-      progressLabel =
-          'Exercise ${gs.currentExerciseIndex + 1} of ${gs.exercises.length}';
+      totalSteps = gs.exercises.length;
+      currentStep = gs.currentExerciseIndex + 1;
     }
     if (exercise == null) {
+      if (_completing ||
+          _advancing ||
+          gs.needsCompletion ||
+          gs.lessonComplete) {
+        return const Scaffold(
+          backgroundColor: GlossaColors.creamBackground,
+          body: SafeArea(child: Center(child: CircularProgressIndicator())),
+        );
+      }
       return Scaffold(
         backgroundColor: GlossaColors.creamBackground,
         body: SafeArea(
@@ -315,16 +334,6 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
         ),
       );
     }
-
-    final earnedSoFar = gs.exercises.fold<int>(0, (total, item) {
-      return total + (gs.answers[item.id]?['correct'] == true ? item.xp : 0);
-    });
-    final viewport = MediaQuery.sizeOf(context);
-    final arenaHeight = viewport.height < 680
-        ? 208.0
-        : viewport.height < 820
-        ? 232.0
-        : 250.0;
 
     return PopScope(
       canPop: false,
@@ -342,29 +351,48 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: Spacing.sm),
-                LessonTopBar(
-                  progress: exerciseProgress,
-                  earnedXp: earnedSoFar,
-                  onLeave: _showLeaveDialog,
-                ),
-                const SizedBox(height: Spacing.sm),
-                LessonBattleArena(
-                  key: _arenaKey,
-                  height: arenaHeight,
+                LessonBattleHud(
                   heroIndex: gs.user.heroIndex,
                   heroLevel: gs.user.level,
-                  heroClassName: gs.user.heroClassName,
+                  heroName: gs.user.name,
                   enemy: LessonEnemy.forLesson(
                     gs.activeLessonId,
                     isCheckpoint: lesson?.isCheckpoint ?? false,
                     isCapstone: lesson?.isCapstone ?? false,
                   ),
-                  totalExercises: gs.exercises.length,
-                  correctAnswers: gs.correctAnswersInLesson,
-                  statusLabel: progressLabel,
-                  reviewingMistakes: gs.isReviewingMistakes,
+                  currentStep: currentStep,
+                  totalSteps: totalSteps,
+                  exerciseXp: exercise.xp,
+                  rematch: gs.isReviewingMistakes,
+                  statusLabel: gs.isReviewingMistakes
+                      ? 'Review $currentStep of $totalSteps'
+                      : 'Step $currentStep of $totalSteps',
+                  onLeave: _showLeaveDialog,
+                  // The registry-driven combat arena is hosted inside the
+                  // new battlefield container, so there is exactly one
+                  // battlefield and one rendering per character.
+                  battlefield: LessonBattleArena(
+                    key: _arenaKey,
+                    showBackdrop: false,
+                    showStatusRow: false,
+                    groundLineFactor: 0.18,
+                    heroIndex: gs.user.heroIndex,
+                    heroLevel: gs.user.level,
+                    heroClassName: gs.user.heroClassName,
+                    enemy: LessonEnemy.forLesson(
+                      gs.activeLessonId,
+                      isCheckpoint: lesson?.isCheckpoint ?? false,
+                      isCapstone: lesson?.isCapstone ?? false,
+                    ),
+                    totalExercises: gs.exercises.length,
+                    correctAnswers: gs.correctAnswersInLesson,
+                    statusLabel: gs.isReviewingMistakes
+                        ? 'Review'
+                        : 'Step $currentStep of $totalSteps',
+                    reviewingMistakes: gs.isReviewingMistakes,
+                  ),
                 ),
-                const SizedBox(height: Spacing.xs),
+                const SizedBox(height: Spacing.md),
                 Expanded(
                   child: _completing || _advancing || gs.needsCompletion
                       ? const Center(child: CircularProgressIndicator())
@@ -426,10 +454,32 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           onOutcome: _handleBattleOutcome,
         );
       case ExerciseType.translate:
+        return TranslateContent(
+          key: ValueKey(
+            '${exercise.id}-${gameState.isReviewingMistakes}-${gameState.reviewRetryNonce}',
+          ),
+          exercise: exercise,
+          onComplete: onContinue,
+          review: gameState.isReviewingMistakes,
+          onOutcome: _handleBattleOutcome,
+        );
       case ExerciseType.wordOrder:
+        return WordOrderContent(
+          key: ValueKey(
+            '${exercise.id}-${gameState.isReviewingMistakes}-${gameState.reviewRetryNonce}',
+          ),
+          exercise: exercise,
+          onComplete: onContinue,
+          review: gameState.isReviewingMistakes,
+          onOutcome: _handleBattleOutcome,
+        );
       case ExerciseType.dialogueComplete:
-        return _ExerciseUnavailable(
-          message: 'This exercise format is not supported in this lesson.',
+        return DialogueCompleteContent(
+          key: ValueKey('${exercise.id}-${gameState.isReviewingMistakes}'),
+          exercise: exercise,
+          onComplete: onContinue,
+          review: gameState.isReviewingMistakes,
+          onOutcome: _handleBattleOutcome,
         );
     }
   }
@@ -484,9 +534,22 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
         }
         break;
       case ExerciseType.translate:
+        if (exercise.prompt == null || exercise.wordTiles.isEmpty) {
+          return 'The translation prompt or word tiles are missing.';
+        }
+        break;
       case ExerciseType.wordOrder:
+        if (exercise.wordTiles.isEmpty) {
+          return 'The word tiles for this exercise are missing.';
+        }
+        break;
       case ExerciseType.dialogueComplete:
-        return 'This exercise format is not supported in this lesson.';
+        if (exercise.options.isEmpty ||
+            exercise.dialogueStructure == null ||
+            !exercise.dialogueStructure!.any((line) => line['blank'] is Map)) {
+          return 'The dialogue or its answer choices are missing.';
+        }
+        break;
     }
     return null;
   }
@@ -536,6 +599,8 @@ class _ChoiceExercise extends ConsumerStatefulWidget {
   final bool fillBlank;
   final bool review;
   final VoidCallback onContinue;
+
+  /// Called once for every backend-accepted outcome of this exercise.
   final Future<void> Function(bool)? onOutcome;
 
   @override
@@ -576,6 +641,8 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
         _result = result;
         _error = null;
       });
+      // The combat beat runs before the action unlocks, so a fast tap can
+      // never skip the animation or queue a second attack.
       await widget.onOutcome?.call(result['correct'] == true);
     } finally {
       if (mounted) setState(() => _checking = false);
@@ -589,11 +656,12 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
     final tile = layout['tile'] as Map<String, dynamic>? ?? const {};
     final sentence = layout['sentence'] as List? ?? const [];
     AnswerOption? selected;
+    AnswerOption? correctOption;
     for (final option in exercise.options) {
       if (option.id == _selectedId) {
         selected = option;
-        break;
       }
+      if (option.id == _result?['correct_option_id']) correctOption = option;
     }
 
     return LessonExerciseScaffold(
@@ -637,33 +705,40 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final option in row)
+                            for (
+                              var index = 0;
+                              index < row.length;
+                              index++
+                            ) ...[
+                              if (index > 0) const SizedBox(width: Spacing.sm),
                               Expanded(
                                 child: LessonAnswerCard(
-                                  option: option,
-                                  selected: option.id == _selectedId,
+                                  option: row[index],
+                                  selected: row[index].id == _selectedId,
                                   ghost:
                                       widget.fillBlank &&
-                                      option.id == _selectedId,
+                                      row[index].id == _selectedId,
                                   disabled:
                                       _checking ||
                                       _result != null ||
                                       _error != null,
                                   correct:
                                       (_result?['correct'] == true &&
-                                          option.id == _selectedId) ||
+                                          row[index].id == _selectedId) ||
                                       _result?['correct_option_id'] ==
-                                          option.id,
+                                          row[index].id,
                                   wrong:
                                       _result?['correct'] == false &&
-                                      option.id == _selectedId,
+                                      row[index].id == _selectedId,
                                   onTap: () => setState(
-                                    () => _selectedId = option.id == _selectedId
+                                    () => _selectedId =
+                                        row[index].id == _selectedId
                                         ? null
-                                        : option.id,
+                                        : row[index].id,
                                   ),
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -679,7 +754,10 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
           ? null
           : LessonFeedbackBanner(
               correct: _result!['correct'] as bool,
-              answer: _result!['correct_answer'] as Map<String, dynamic>?,
+              answer: widget.fillBlank && correctOption != null
+                  ? {'newari': correctOption.text}
+                  : _result!['correct_answer'] as Map<String, dynamic>?,
+              answerNewariOnly: widget.fillBlank,
             ),
       actionButton: _result == null
           ? GlossaButton(
@@ -892,6 +970,8 @@ class _MatchWordsExercise extends ConsumerStatefulWidget {
 
   final Exercise exercise;
   final VoidCallback onContinue;
+
+  /// Called once for every backend-accepted pair outcome.
   final Future<void> Function(bool)? onOutcome;
 
   @override
@@ -913,6 +993,19 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
   bool _checking = false;
   bool _combatPlaying = false;
   int _pendingCombatCount = 0;
+
+  void _attack() {
+    if (_feedback != null) {
+      // The forward action waits for the queued combat beat, so the lesson
+      // can never advance while an attack is still playing.
+      if (_combatPlaying) return;
+      widget.onContinue();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Match every word before attacking!')),
+    );
+  }
 
   @override
   void initState() {
@@ -980,7 +1073,7 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
       _queueCombatOutcome(pairCorrect);
       if (!pairCorrect && result['is_final'] != true) {
         _wrongPairTimer?.cancel();
-        _wrongPairTimer = Timer(const Duration(milliseconds: 800), () {
+        _wrongPairTimer = Timer(const Duration(milliseconds: 1500), () {
           if (!mounted || _feedback != null) return;
           setState(() {
             _selectedNewari = null;
@@ -994,6 +1087,11 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
     }
   }
 
+  /// Queues the combat beat for one accepted pair outcome.
+  ///
+  /// The runner serializes the animations, so this only tracks how many
+  /// beats are still in flight; the Continue button stays disabled until the
+  /// last one finished.
   void _queueCombatOutcome(bool correct) {
     final combat = widget.onOutcome?.call(correct) ?? Future<void>.value();
     setState(() {
@@ -1051,6 +1149,13 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
 
   @override
   Widget build(BuildContext context) {
+    final game = ref.watch(gameStateProvider);
+    final lesson = ref.watch(activeLessonProvider);
+    final enemy = LessonEnemy.forLesson(
+      game.activeLessonId,
+      isCheckpoint: lesson?.isCheckpoint ?? false,
+      isCapstone: lesson?.isCapstone ?? false,
+    );
     final mistakes = _feedback == null
         ? 0
         : (_feedback!['mistake_count'] as num?)?.toInt() ?? 0;
@@ -1061,52 +1166,95 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
           Text('Match the words', style: GlossaTypography.headlineLarge),
           const SizedBox(height: Spacing.sm),
           Text(
-            '${_matched.length ~/ 2} / ${_newari.length} matched',
+            '${_matched.length ~/ 2} / ${_newari.length} words matched',
             style: GlossaTypography.bodySmall,
           ),
           const SizedBox(height: Spacing.lg),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  children: _newari.map((option) {
-                    final matched = _matched.contains(option.id);
-                    return _MatchCard(
-                      option: option,
-                      matched: matched,
-                      selected: _selectedNewari == option.id,
-                      wrong: _wrongPair && _selectedNewari == option.id,
-                      disabled:
-                          _checking ||
-                          _feedback != null ||
-                          _error != null ||
-                          _wrongPair,
-                      onTap: () => _selectNewari(option.id),
-                    );
-                  }).toList(),
+          Column(
+            children: List.generate(_newari.length, (index) {
+              final newari = _newari[index];
+              final english = _english[index];
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _MatchCard(
+                        option: newari,
+                        matched: _matched.contains(newari.id),
+                        selected: _selectedNewari == newari.id,
+                        wrong: _wrongPair && _selectedNewari == newari.id,
+                        disabled:
+                            _checking ||
+                            _feedback != null ||
+                            _error != null ||
+                            _wrongPair,
+                        onTap: () => _selectNewari(newari.id),
+                      ),
+                    ),
+                    const SizedBox(width: Spacing.md),
+                    Expanded(
+                      child: _MatchCard(
+                        option: english,
+                        matched: _matched.contains(english.id),
+                        selected: _selectedEnglish == english.id,
+                        wrong: _wrongPair && _selectedEnglish == english.id,
+                        disabled:
+                            _checking ||
+                            _feedback != null ||
+                            _error != null ||
+                            _wrongPair,
+                        onTap: () => _selectEnglish(english.id),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: Spacing.md),
-              Expanded(
-                child: Column(
-                  children: _english.map((option) {
-                    return _MatchCard(
-                      option: option,
-                      matched: _matched.contains(option.id),
-                      selected: _selectedEnglish == option.id,
-                      wrong: _wrongPair && _selectedEnglish == option.id,
-                      disabled:
-                          _checking ||
-                          _feedback != null ||
-                          _error != null ||
-                          _wrongPair,
-                      onTap: () => _selectEnglish(option.id),
-                    );
-                  }).toList(),
+              );
+            }),
+          ),
+          const SizedBox(height: Spacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Spacing.sm,
+              vertical: 8,
+            ),
+            decoration: BoxDecoration(
+              color: GlossaColors.yellowPrimary,
+              borderRadius: BorderRadius.circular(Spacing.cardRadius),
+              border: Border.all(color: GlossaColors.blueNavy, width: 2),
+              boxShadow: kLessonCardShadow,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Spacing.sm,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GlossaColors.redAction,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: GlossaColors.blueNavy, width: 2),
+                  ),
+                  child: Text(
+                    '+${widget.exercise.xp} XP',
+                    style: GlossaTypography.labelSmall.copyWith(
+                      color: GlossaColors.white,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: Spacing.sm),
+                Expanded(
+                  child: Text(
+                    'Every match weakens ${enemy?.name ?? 'the enemy'}.',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GlossaTypography.bodySmall,
+                  ),
+                ),
+              ],
+            ),
           ),
           if (_checking)
             const Padding(
@@ -1120,14 +1268,11 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
           ? null
           : LessonFeedbackBanner(
               correct: mistakes == 0,
+              warning: mistakes > 0,
               title: mistakes == 0
                   ? 'All pairs matched!'
                   : 'All pairs matched with $mistakes '
                         'mistake${mistakes == 1 ? '' : 's'}.',
-              mistakeNote: mistakes == 0
-                  ? null
-                  : 'The tricky pairs are highlighted in green — they may '
-                        'come back in review.',
             ),
       actionButton: _error != null
           ? GlossaButton(
@@ -1135,13 +1280,11 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
               style: GlossaButtonStyle.primary,
               onPressed: _submissionId == null ? null : _checkPair,
             )
-          : _feedback != null
-          ? GlossaButton(
-              label: 'Continue',
+          : GlossaButton(
+              label: 'Attack!',
               style: GlossaButtonStyle.dark,
-              onPressed: _checking || _combatPlaying ? null : widget.onContinue,
-            )
-          : null,
+              onPressed: _combatPlaying ? null : _attack,
+            ),
     );
   }
 }
@@ -1165,12 +1308,20 @@ class _MatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final border = matched
-        ? GlossaColors.successGreen
-        : wrong
+    final border = wrong ? GlossaColors.redAction : GlossaColors.blueNavy;
+    final background = wrong
         ? GlossaColors.redAction
-        : selected
+        : matched
         ? GlossaColors.blueDeep
+        : selected
+        ? GlossaColors.yellowPrimary
+        : GlossaColors.white;
+    final foreground = wrong
+        ? GlossaColors.white
+        : matched
+        ? GlossaColors.yellowPrimary
+        : selected
+        ? GlossaColors.textDark
         : GlossaColors.blueNavy;
     return GestureDetector(
       onTap: disabled || matched ? null : onTap,
@@ -1182,48 +1333,41 @@ class _MatchCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: Spacing.sm),
         padding: const EdgeInsets.all(Spacing.sm),
         decoration: BoxDecoration(
-          color: matched
-              ? GlossaColors.successGreen.withValues(alpha: 0.16)
-              : selected
-              ? GlossaColors.yellowPrimary
-              : GlossaColors.white,
+          color: background,
           borderRadius: BorderRadius.circular(Spacing.cardRadius),
           border: Border.all(color: border, width: 2),
           boxShadow: kLessonCardShadow,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Text(
-                option.text,
-                textAlign: TextAlign.center,
-                softWrap: true,
-                style: option.isDevanagari
-                    ? GlossaTypography.devanagariSmall
-                    : GlossaTypography.labelMedium,
-              ),
-            ),
-            if (option.isDevanagari && option.romanization != null)
-              Text(
-                option.romanization!,
-                textAlign: TextAlign.center,
-                softWrap: true,
-                style: GlossaTypography.bodySmall.copyWith(
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            if (matched)
+        child: Center(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
               Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  size: 16,
-                  color: GlossaColors.successGreen,
+                padding: EdgeInsets.symmetric(horizontal: matched ? 18 : 2),
+                child: Text(
+                  option.text,
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: option.isDevanagari
+                      ? GlossaTypography.devanagariSmall.copyWith(
+                          color: foreground,
+                        )
+                      : GlossaTypography.labelMedium.copyWith(
+                          color: foreground,
+                        ),
                 ),
               ),
-          ],
+              if (matched)
+                Positioned(
+                  right: 0,
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: foreground,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -1242,6 +1386,8 @@ class _WordToPictureExercise extends ConsumerStatefulWidget {
   final Exercise exercise;
   final bool review;
   final VoidCallback onContinue;
+
+  /// Called once for every backend-accepted outcome of this exercise.
   final Future<void> Function(bool)? onOutcome;
 
   @override

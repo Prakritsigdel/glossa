@@ -75,7 +75,7 @@ class TestNewariCurriculum(unittest.TestCase):
                 for lesson in lessons
                 for exercise in lesson["exercises"]
             },
-            {"matchWords", "fillBlank", "pictureToWord", "wordToPicture"},
+            {"matchWords", "fillBlank", "translate", "dialogueComplete"},
         )
         self.assertEqual(
             sum(lesson["is_checkpoint"] for lesson in lessons),
@@ -114,13 +114,21 @@ class TestNewariCurriculum(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one blank"):
             validate_curriculum(missing_blank)
 
-        picture_lesson, picture_exercise = locate("pictureToWord")
-        unsupported_picture = deepcopy(source)
-        unsupported_picture["lessons"][picture_lesson]["exercises"][picture_exercise][
-            "image_key"
-        ] = "unknown-image"
-        with self.assertRaisesRegex(ValueError, "unsupported illustration"):
-            validate_curriculum(unsupported_picture)
+        translate_lesson, translate_exercise = locate("translate")
+        unknown_tile = deepcopy(source)
+        unknown_tile["lessons"][translate_lesson]["exercises"][translate_exercise][
+            "correct_sequence"
+        ] = ["missing-tile"]
+        with self.assertRaisesRegex(ValueError, "unknown translation tile"):
+            validate_curriculum(unknown_tile)
+
+        dialogue_lesson, dialogue_exercise = locate("dialogueComplete")
+        wrong_blank_count = deepcopy(source)
+        wrong_blank_count["lessons"][dialogue_lesson]["exercises"][
+            dialogue_exercise
+        ]["blank_count"] = 2
+        with self.assertRaisesRegex(ValueError, "invalid blank count"):
+            validate_curriculum(wrong_blank_count)
 
     def test_seed_is_idempotent_and_preserves_legacy_rows(self):
         with self.Session() as db:

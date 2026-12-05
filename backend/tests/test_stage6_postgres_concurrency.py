@@ -136,6 +136,34 @@ class TestPostgresAccountIsolation(unittest.TestCase):
                         json=answer,
                     )
                     self.assertEqual(response.status_code, 200, response.text)
+            elif exercise.exercise_type == "translate":
+                response = self.client.post(
+                    f"/api/v1/lessons/{lesson_id}/answer",
+                    headers=self._headers(account),
+                    json={
+                        "exercise_id": exercise.id,
+                        "run_id": run_id,
+                        "submission_id": uuid.uuid4().hex,
+                        "selected_tile_ids": list(
+                            exercise.correct_answer_config["correct_sequence"]
+                        ),
+                    },
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+            elif exercise.exercise_type == "dialogueComplete":
+                response = self.client.post(
+                    f"/api/v1/lessons/{lesson_id}/answer",
+                    headers=self._headers(account),
+                    json={
+                        "exercise_id": exercise.id,
+                        "run_id": run_id,
+                        "submission_id": uuid.uuid4().hex,
+                        "selected_dialogue_answers": dict(
+                            exercise.correct_answer_config["dialogue_answers"]
+                        ),
+                    },
+                )
+                self.assertEqual(response.status_code, 200, response.text)
             else:
                 response = self.client.post(
                     f"/api/v1/lessons/{lesson_id}/answer",
@@ -206,7 +234,7 @@ class TestPostgresAccountIsolation(unittest.TestCase):
 
         lessons_before = self._db_exercises("L03")
         single_answer = next(
-            item for item in lessons_before if item.exercise_type != "matchWords"
+            item for item in lessons_before if item.exercise_type == "fillBlank"
         )
         wrong_option = next(
             item["id"]
@@ -288,19 +316,31 @@ class TestPostgresAccountIsolation(unittest.TestCase):
         self.assertGreater(b_after["xp"], 0)
         self.assertEqual(a_after["lessons_completed"], 2)
         self.assertEqual(b_after["lessons_completed"], 1)
-        self.assertEqual(
-            self.client.post(
-                "/api/v1/lessons/L03/start",
-                headers=self._headers(self.account_a),
-            ).json()["run_id"],
-            a_run_id,
-        )
+        # Starting the lesson again discards the partial run: unfinished
+        # answers are temporary session state, not lesson progress. The
+        # replacement run still belongs to account A only.
+        restarted = self.client.post(
+            "/api/v1/lessons/L03/start",
+            headers=self._headers(self.account_a),
+        ).json()
+        self.assertNotEqual(restarted["run_id"], a_run_id)
+        self.assertEqual(restarted["review_queue"], [])
+        self.assertEqual(restarted["answered_exercise_ids"], [])
         self.assertEqual(
             self.client.get(
                 "/api/v1/lessons/L03/runs/{}/review-queue".format(a_run_id),
                 headers=self._headers(self.account_a),
-            ).json()["review_queue"],
-            [single_answer.id],
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(
+                "/api/v1/lessons/L03/runs/{}/review-queue".format(
+                    restarted["run_id"]
+                ),
+                headers=self._headers(self.account_b),
+            ).status_code,
+            404,
         )
 
         current_leaderboard = self.client.get(
@@ -456,6 +496,20 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
                 answer = {
                     "exercise_id": exercise.id,
                     "selected_pairs": exercise.correct_answer_config["pairs"],
+                }
+            elif exercise.exercise_type == "translate":
+                answer = {
+                    "exercise_id": exercise.id,
+                    "selected_tile_ids": list(
+                        exercise.correct_answer_config["correct_sequence"]
+                    ),
+                }
+            elif exercise.exercise_type == "dialogueComplete":
+                answer = {
+                    "exercise_id": exercise.id,
+                    "selected_dialogue_answers": dict(
+                        exercise.correct_answer_config["dialogue_answers"]
+                    ),
                 }
             else:
                 answer = {"exercise_id": exercise.id, "selected_option_id": exercise.answer_id}

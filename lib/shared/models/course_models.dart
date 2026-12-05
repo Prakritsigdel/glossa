@@ -172,7 +172,7 @@ class Exercise {
   final List<AnswerOption> wordTiles;
 
   // ── Dialogue structure (dialogueComplete) ──
-  /// Ordered dialogue lines, one flagged as missing.
+  /// Ordered dialogue lines with one line containing a missing-word blank.
   final List<Map<String, dynamic>>? dialogueStructure;
 
   // ── Illustration reference (pictureToWord / wordToPicture) ──
@@ -232,6 +232,7 @@ class AnswerOption {
   final String? imageKey;
   final bool isDevanagari;
   final String? romanization;
+  final String? meaning;
 
   const AnswerOption({
     required this.id,
@@ -239,5 +240,6 @@ class AnswerOption {
     this.imageKey,
     this.isDevanagari = false,
     this.romanization,
+    this.meaning,
   });
 }

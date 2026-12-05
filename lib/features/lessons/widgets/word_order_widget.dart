@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
-import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/xp_tip_banner.dart';
+import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -18,10 +18,18 @@ class WordOrderContent extends ConsumerStatefulWidget {
   final Exercise exercise;
   final VoidCallback onComplete;
 
+  /// True while the learner corrects an earlier mistake.
+  final bool review;
+
+  /// Called once for every backend-accepted outcome of this exercise.
+  final Future<void> Function(bool)? onOutcome;
+
   const WordOrderContent({
     super.key,
     required this.exercise,
     required this.onComplete,
+    this.review = false,
+    this.onOutcome,
   });
 
   @override
@@ -31,6 +39,7 @@ class WordOrderContent extends ConsumerStatefulWidget {
 class _WordOrderState extends ConsumerState<WordOrderContent> {
   final List<String> _orderedTileIds = [];
   final Set<String> _selectedIdSet = {};
+  String? _submissionId;
   bool _submitted = false;
   bool _isChecking = false;
   bool? _isCorrect;
@@ -48,6 +57,9 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
     setState(() {
       _selectedIdSet.add(tileId);
       _orderedTileIds.add(tileId);
+      // A new sentence is a new submission; the old id stays reserved for
+      // the answer it was already used for.
+      _submissionId = null;
     });
   }
 
@@ -56,6 +68,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
     setState(() {
       _selectedIdSet.remove(tileId);
       _orderedTileIds.remove(tileId);
+      _submissionId = null;
     });
   }
 
@@ -63,6 +76,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
     setState(() {
       _orderedTileIds.clear();
       _selectedIdSet.clear();
+      _submissionId = null;
       _submitted = false;
       _isCorrect = null;
     });
@@ -71,15 +85,27 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
   Future<void> _submit() async {
     if (_orderedTileIds.isEmpty || _isChecking) return;
     setState(() => _isChecking = true);
+    _submissionId ??= DateTime.now().microsecondsSinceEpoch.toString();
 
     bool correct;
     try {
-      correct = await ref
+      final result = await ref
           .read(gameStateProvider.notifier)
-          .checkAnswer(
+          .submitExerciseAnswer(
             exercise.id,
+            submissionId: _submissionId,
+            review: widget.review,
             selectedTileIds: List.from(_orderedTileIds),
           );
+      correct = result['correct'] == true;
+      if (!mounted) return;
+      setState(() {
+        _submitted = true;
+        _isCorrect = correct;
+      });
+      // The combat beat runs before the lesson advances, so a fast tap can
+      // never skip the animation or queue a second attack.
+      await widget.onOutcome?.call(correct);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -90,18 +116,13 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
       if (mounted) setState(() => _isChecking = false);
     }
 
-    if (!mounted) return;
-    setState(() {
-      _submitted = true;
-      _isCorrect = correct;
-    });
-
     if (!correct) {
       Future.delayed(const Duration(milliseconds: 900), () {
         if (!mounted) return;
         setState(() {
           _orderedTileIds.clear();
           _selectedIdSet.clear();
+          _submissionId = null;
           _submitted = false;
           _isCorrect = null;
         });
@@ -133,54 +154,13 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
             runSpacing: Spacing.md,
             children: _availableTiles.map((tile) {
               final alreadySelected = _selectedIdSet.contains(tile.id);
-              Color bg = alreadySelected
-                  ? const Color(0xFFDDF5E5)
-                  : GlossaColors.white;
-              Color border = alreadySelected
-                  ? GlossaColors.successGreen
-                  : GlossaColors.blueNavy;
-
-              return GestureDetector(
-                onTap: alreadySelected ? null : () => _addTile(tile.id),
-                child: AnimatedContainer(
-                  duration: GlossaMotion.selection,
-                  curve: GlossaMotion.snappy,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(Spacing.cardRadius),
-                    border: Border.all(color: border, width: 2.5),
-                    boxShadow: const [GlossaColors.hardCardShadow],
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          tile.text,
-                          style: tile.isDevanagari
-                              ? GlossaTypography.devanagariMedium.copyWith(
-                                  fontSize: 20,
-                                )
-                              : GlossaTypography.headlineSmall,
-                        ),
-                        if (tile.isDevanagari &&
-                            tile.romanization != null &&
-                            tile.romanization!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              tile.romanization!,
-                              style: GlossaTypography.bodySmall.copyWith(
-                                color: GlossaColors.textSubtle,
-                                fontStyle: FontStyle.italic,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+              return LessonAnswerCard(
+                option: tile,
+                selected: alreadySelected,
+                correct: _submitted && _isCorrect == true && alreadySelected,
+                wrong: _submitted && _isCorrect == false && alreadySelected,
+                disabled: _submitted || alreadySelected || _isChecking,
+                onTap: () => _addTile(tile.id),
               );
             }).toList(),
           ),

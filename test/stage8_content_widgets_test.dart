@@ -449,7 +449,7 @@ void main() {
     );
 
     expect(
-      find.text('This exercise format is not supported in this lesson.'),
+      find.text('The translation prompt or word tiles are missing.'),
       findsOneWidget,
     );
     expect(find.text('Back to Town'), findsOneWidget);
