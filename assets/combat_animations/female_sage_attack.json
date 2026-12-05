@@ -1,0 +1,201 @@
+{
+  "frames": [
+    {
+      "filename": "female_sage_attack_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 100
+    },
+    {
+      "filename": "female_sage_attack_01",
+      "frame": {
+        "x": 245,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 90
+    },
+    {
+      "filename": "female_sage_attack_02",
+      "frame": {
+        "x": 490,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 100
+    },
+    {
+      "filename": "female_sage_attack_03",
+      "frame": {
+        "x": 735,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 70
+    },
+    {
+      "filename": "female_sage_attack_04",
+      "frame": {
+        "x": 980,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 80
+    },
+    {
+      "filename": "female_sage_attack_05",
+      "frame": {
+        "x": 1225,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 100
+    },
+    {
+      "filename": "female_sage_attack_06",
+      "frame": {
+        "x": 1470,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 110
+    },
+    {
+      "filename": "female_sage_attack_07",
+      "frame": {
+        "x": 1715,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 262
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "female_sage_attack.png",
+    "size": {
+      "w": 1960,
+      "h": 262
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "attack",
+        "from": 0,
+        "to": 7,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 4,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

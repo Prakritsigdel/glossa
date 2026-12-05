@@ -70,3 +70,8 @@ _hero_ui_extracted/
 # Database backups and disposable test artifacts (kept outside the repo)
 backups/
 *.dump
+
+# Downloaded animation tooling and its local Python environment
+/tools/libresprite/
+/tools/libresprite.zip
+/tools/pyenv/

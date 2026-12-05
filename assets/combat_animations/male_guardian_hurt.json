@@ -1,0 +1,135 @@
+{
+  "frames": [
+    {
+      "filename": "male_guardian_hurt_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 263
+      },
+      "duration": 80
+    },
+    {
+      "filename": "male_guardian_hurt_01",
+      "frame": {
+        "x": 245,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 263
+      },
+      "duration": 100
+    },
+    {
+      "filename": "male_guardian_hurt_02",
+      "frame": {
+        "x": 490,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 263
+      },
+      "duration": 120
+    },
+    {
+      "filename": "male_guardian_hurt_03",
+      "frame": {
+        "x": 735,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 263
+      },
+      "duration": 130
+    },
+    {
+      "filename": "male_guardian_hurt_04",
+      "frame": {
+        "x": 980,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 263
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 263
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "male_guardian_hurt.png",
+    "size": {
+      "w": 1225,
+      "h": 263
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "hurt",
+        "from": 0,
+        "to": 4,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 1,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

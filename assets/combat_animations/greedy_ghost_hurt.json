@@ -1,0 +1,135 @@
+{
+  "frames": [
+    {
+      "filename": "greedy_ghost_hurt_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 80
+    },
+    {
+      "filename": "greedy_ghost_hurt_01",
+      "frame": {
+        "x": 193,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 100
+    },
+    {
+      "filename": "greedy_ghost_hurt_02",
+      "frame": {
+        "x": 386,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 120
+    },
+    {
+      "filename": "greedy_ghost_hurt_03",
+      "frame": {
+        "x": 579,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 130
+    },
+    {
+      "filename": "greedy_ghost_hurt_04",
+      "frame": {
+        "x": 772,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "greedy_ghost_hurt.png",
+    "size": {
+      "w": 965,
+      "h": 168
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "hurt",
+        "from": 0,
+        "to": 4,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 1,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

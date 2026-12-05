@@ -1,0 +1,201 @@
+{
+  "frames": [
+    {
+      "filename": "fog_titan_attack_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 100
+    },
+    {
+      "filename": "fog_titan_attack_01",
+      "frame": {
+        "x": 211,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 90
+    },
+    {
+      "filename": "fog_titan_attack_02",
+      "frame": {
+        "x": 422,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 100
+    },
+    {
+      "filename": "fog_titan_attack_03",
+      "frame": {
+        "x": 633,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 70
+    },
+    {
+      "filename": "fog_titan_attack_04",
+      "frame": {
+        "x": 844,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 80
+    },
+    {
+      "filename": "fog_titan_attack_05",
+      "frame": {
+        "x": 1055,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 100
+    },
+    {
+      "filename": "fog_titan_attack_06",
+      "frame": {
+        "x": 1266,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 110
+    },
+    {
+      "filename": "fog_titan_attack_07",
+      "frame": {
+        "x": 1477,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 211,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 211,
+        "h": 205
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "fog_titan_attack.png",
+    "size": {
+      "w": 1688,
+      "h": 205
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "attack",
+        "from": 0,
+        "to": 7,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 4,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

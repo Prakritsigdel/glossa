@@ -5,10 +5,8 @@ import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
 import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
-import 'package:glossa_app/core/widgets/hero_avatar.dart';
 import 'package:glossa_app/core/widgets/progress_bar.dart';
 import 'package:glossa_app/core/widgets/simple_illustration.dart';
-import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 
 /// Lighter card shadow that keeps the RPG offset style without the heavy
@@ -64,106 +62,9 @@ class LessonTopBar extends StatelessWidget {
   }
 }
 
-/// Compact battle arena: hero and enemy sprites face each other across an
-/// open middle zone reserved for future attack animations. The enemy HP bar
-/// drains as exercises are answered correctly, and the lesson status label
-/// sits in the middle so no vertical space is wasted.
-class LessonBattleArena extends StatelessWidget {
-  const LessonBattleArena({
-    super.key,
-    required this.heroIndex,
-    required this.heroLevel,
-    required this.enemy,
-    required this.totalExercises,
-    required this.correctAnswers,
-    this.statusLabel,
-    this.reviewingMistakes = false,
-  });
-
-  final int heroIndex;
-  final int heroLevel;
-  final LessonEnemy? enemy;
-  final int totalExercises;
-  final int correctAnswers;
-  final String? statusLabel;
-  final bool reviewingMistakes;
-
-  @override
-  Widget build(BuildContext context) {
-    final maxHp = totalExercises <= 0 ? 1 : totalExercises;
-    final enemyHp = (maxHp - correctAnswers).clamp(0, maxHp);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        HeroAvatar(
-          heroIndex: heroIndex,
-          level: heroLevel,
-          size: 60,
-          showBorder: false,
-          showShadow: true,
-          animateIdle: true,
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (statusLabel != null)
-                  Text(
-                    statusLabel!,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GlossaTypography.bodySmall.copyWith(
-                      color: reviewingMistakes
-                          ? GlossaColors.redAction
-                          : GlossaColors.textSubtle,
-                      fontWeight: reviewingMistakes ? FontWeight.w800 : null,
-                    ),
-                  )
-                else
-                  Text(
-                    'VS',
-                    style: GlossaTypography.headlineSmall.copyWith(
-                      color: GlossaColors.textSubtle,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                // Reserved space for the upcoming attack animations.
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
-        ),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (enemy == null)
-              const SizedBox(width: 60, height: 60)
-            else
-              LessonEnemyPortrait(enemy: enemy!, size: 60),
-            const SizedBox(height: 4),
-            SizedBox(
-              width: 60,
-              child: GlossaProgressBar(
-                progress: 1 - enemyHp / maxHp,
-                height: 8,
-                animationDuration: GlossaMotion.selection,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Shared exercise layout: scrollable content on top, and the feedback +
-/// Check/Continue action zone anchored above the bottom safe area.
+/// Shared exercise layout: scrollable lesson content stays above an anchored
+/// feedback/action zone. The responsive RPG battlefield is rendered separately
+/// by the battle arena widget.
 class LessonExerciseScaffold extends StatelessWidget {
   const LessonExerciseScaffold({
     super.key,
@@ -299,7 +200,7 @@ class _LessonAnswerCardState extends State<LessonAnswerCard> {
           child: AnimatedContainer(
             duration: GlossaMotion.selection,
             curve: GlossaMotion.snappy,
-            constraints: const BoxConstraints(minHeight: 64),
+            constraints: const BoxConstraints(minHeight: 60),
             padding: const EdgeInsets.symmetric(
               horizontal: Spacing.sm,
               vertical: Spacing.sm,

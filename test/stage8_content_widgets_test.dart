@@ -302,6 +302,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // On a 320x568 viewport the battlefield pushes the answer cards below the
+    // fold, so the option is scrolled into view before it is tapped.
+    await tester.ensureVisible(find.text('Hello'));
     await tester.tap(find.text('Hello'));
     await tester.ensureVisible(find.text('Check'));
     await tester.pumpAndSettle();
@@ -639,10 +642,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.answerCalls, hasLength(8));
-      expect(
-        find.text('All pairs matched with 2 mistakes.'),
-        findsOneWidget,
-      );
+      expect(find.text('All pairs matched with 2 mistakes.'), findsOneWidget);
       expect(api.answerCalls.first['submission_id'], isA<String>());
       expect(api.answerCalls.first['selected_pairs'], {d1: e2});
       expect(tester.takeException(), isNull);

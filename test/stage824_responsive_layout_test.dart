@@ -339,6 +339,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Name the picture'));
+      // The battlefield takes vertical space on short viewports, so the
+      // answer card is reached by scrolling the exercise content first.
+      await tester.ensureVisible(
+        find.text('An exceptionally long Newari answer 0').first,
+      );
       await tester.tap(
         find.text('An exceptionally long Newari answer 0').first,
       );

@@ -2,6 +2,8 @@
 abstract final class AssetPaths {
   static const String _branding = 'assets/branding';
   static const String _characters = 'assets/characters';
+  static const String _combatAnimations = 'assets/combat_animations';
+  static const String _combatEffects = 'assets/combat_effects';
   static const String _enemies = 'assets/enemies';
 
   // Branding
@@ -16,6 +18,39 @@ abstract final class AssetPaths {
   static const String heroGirlLv3 = '$_characters/hero_girl_lv3.png';
   static const String heroGirlLv5 = '$_characters/hero_girl_lv5.png';
   static const String heroGirlLv10 = '$_characters/Character girl Lv10.png';
+
+  // Frame-based battle animations
+  static const String travelerAttackSheet =
+      '$_combatAnimations/traveler_attack.png';
+  static const String travelerAttackMetadata =
+      '$_combatAnimations/traveler_attack.json';
+  static const String travelerHurtSheet =
+      '$_combatAnimations/traveler_hurt.png';
+  static const String travelerHurtMetadata =
+      '$_combatAnimations/traveler_hurt.json';
+  static const String slimeAttackSheet = '$_combatAnimations/slime_attack.png';
+  static const String slimeAttackMetadata =
+      '$_combatAnimations/slime_attack.json';
+  static const String slimeHurtSheet = '$_combatAnimations/slime_hurt.png';
+  static const String slimeHurtMetadata = '$_combatAnimations/slime_hurt.json';
+
+  /// Runtime sprite sheet for a combat character clip.
+  ///
+  /// The clip id is the stable key used by the combat animation registry
+  /// (for example `bone_skeleton_attack` or `female_sage_hurt`).
+  static String combatSheet(String clipId) => '$_combatAnimations/$clipId.png';
+
+  /// Runtime metadata for a combat character clip.
+  static String combatMetadata(String clipId) =>
+      '$_combatAnimations/$clipId.json';
+
+  /// Runtime sprite sheet for a reusable combat effect clip.
+  static String combatEffectSheet(String effectId) =>
+      '$_combatEffects/$effectId.png';
+
+  /// Runtime metadata for a reusable combat effect clip.
+  static String combatEffectMetadata(String effectId) =>
+      '$_combatEffects/$effectId.json';
 
   static const String greenSlime = '$_enemies/Enemy Green Slime.png';
   static const String grumpyGoblin = '$_enemies/Enemy Grumpy Goblin.png';

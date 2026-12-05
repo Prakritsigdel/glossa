@@ -1,0 +1,135 @@
+{
+  "frames": [
+    {
+      "filename": "bone_skeleton_hurt_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 169
+      },
+      "duration": 80
+    },
+    {
+      "filename": "bone_skeleton_hurt_01",
+      "frame": {
+        "x": 192,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 169
+      },
+      "duration": 100
+    },
+    {
+      "filename": "bone_skeleton_hurt_02",
+      "frame": {
+        "x": 384,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 169
+      },
+      "duration": 120
+    },
+    {
+      "filename": "bone_skeleton_hurt_03",
+      "frame": {
+        "x": 576,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 169
+      },
+      "duration": 130
+    },
+    {
+      "filename": "bone_skeleton_hurt_04",
+      "frame": {
+        "x": 768,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 192,
+        "h": 169
+      },
+      "sourceSize": {
+        "w": 192,
+        "h": 169
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "bone_skeleton_hurt.png",
+    "size": {
+      "w": 960,
+      "h": 169
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "hurt",
+        "from": 0,
+        "to": 4,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 1,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}
