@@ -30,6 +30,8 @@ class LessonBattleHud extends StatelessWidget {
     required this.exerciseXp,
     required this.onLeave,
     this.rematch = false,
+    this.battlefield,
+    this.statusLabel,
   });
 
   final int heroIndex;
@@ -41,6 +43,21 @@ class LessonBattleHud extends StatelessWidget {
   final int exerciseXp;
   final VoidCallback onLeave;
   final bool rematch;
+
+  /// Optional step/review counter shown under the segmented progress.
+  ///
+  /// The segmented progress itself stays the primary progress indicator; the
+  /// label only names the current position so a mistake review still reads
+  /// "Review 1 of 3" instead of an anonymous bar.
+  final String? statusLabel;
+
+  /// Optional animated combat layer.
+  ///
+  /// The combat arena renders the hero, the enemy and every battle effect
+  /// inside this battlefield container. When it is provided the static
+  /// character portraits are *not* drawn, so a character is never rendered
+  /// twice at the same time.
+  final Widget? battlefield;
 
   Widget _progressSegments() => Row(
     children: [
@@ -112,139 +129,229 @@ class LessonBattleHud extends StatelessWidget {
     ),
   );
 
-  Widget _arena() => AspectRatio(
-    aspectRatio: 1.5,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final height = constraints.maxHeight;
-        final spriteSize = width * (rematch ? .27 : .29);
-        final groundColor = rematch
-            ? GlossaColors.blueDeep
-            : GlossaColors.yellowPrimary;
-        return Container(
-          decoration: BoxDecoration(
-            color: rematch
-                ? GlossaColors.loadingBackground
-                : GlossaColors.blueBright,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
-            boxShadow: kLessonCardShadow,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(17),
-            child: Stack(
-              children: [
+  Widget _arena() => LayoutBuilder(
+    builder: (context, constraints) {
+      // The battlefield keeps the 3:2 shape of the new HUD, but it never
+      // grows past the height a lesson can spare on a short viewport. A wide
+      // screen therefore shows a centered battlefield instead of pushing the
+      // exercise cards off the bottom.
+      final viewportHeight = MediaQuery.sizeOf(context).height;
+      final maxArenaHeight = (viewportHeight * 0.36).clamp(148.0, 260.0);
+      final maxArenaWidth = maxArenaHeight * 1.5;
+      final arenaWidth = constraints.maxWidth < maxArenaWidth
+          ? constraints.maxWidth
+          : maxArenaWidth;
+      final arenaHeight = arenaWidth / 1.5;
+      return Center(
+        child: SizedBox(
+          width: arenaWidth,
+          height: arenaHeight,
+          child: _battlefieldContainer(),
+        ),
+      );
+    },
+  );
+
+  Widget _battlefieldContainer() => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final height = constraints.maxHeight;
+      final spriteSize = width * (rematch ? .27 : .29);
+      final groundColor = rematch
+          ? GlossaColors.blueDeep
+          : GlossaColors.yellowPrimary;
+      return Container(
+        decoration: BoxDecoration(
+          color: rematch
+              ? GlossaColors.loadingBackground
+              : GlossaColors.blueBright,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
+          boxShadow: kLessonCardShadow,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(17),
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: height * .25,
+                child: ColoredBox(color: groundColor),
+              ),
+              if (!rematch) ...[
                 Positioned(
+                  left: width * .05,
+                  top: height * .16,
+                  child: _cloud(width * .17),
+                ),
+                Positioned(
+                  right: width * .09,
+                  top: height * .26,
+                  child: _cloud(width * .15),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: height * .17,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(
+                      9,
+                      (_) => Container(
+                        width: 15,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE7B83D),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                for (final point in const [
+                  Offset(.08, .20),
+                  Offset(.47, .22),
+                  Offset(.84, .17),
+                  Offset(.62, .38),
+                  Offset(.16, .40),
+                ])
+                  Positioned(
+                    left: width * point.dx,
+                    top: height * point.dy,
+                    child: const Icon(
+                      Icons.square_rounded,
+                      size: 5,
+                      color: GlossaColors.yellowPrimary,
+                    ),
+                  ),
+              ],
+              if (rematch) ...[
+                Positioned(
+                  top: 10,
                   left: 0,
                   right: 0,
-                  bottom: 0,
-                  height: height * .25,
-                  child: ColoredBox(color: groundColor),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GlossaColors.redAction,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: GlossaColors.blueNavy,
+                          width: 2,
+                        ),
+                      ),
+                      child: Text(
+                        'REMATCH',
+                        style: GlossaTypography.labelMedium.copyWith(
+                          color: GlossaColors.white,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                if (!rematch) ...[
-                  Positioned(
-                    left: width * .05,
-                    top: height * .16,
-                    child: _cloud(width * .17),
+                const Positioned(
+                  left: 12,
+                  top: 48,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.favorite,
+                        size: 18,
+                        color: GlossaColors.redAction,
+                      ),
+                      SizedBox(width: 3),
+                      Icon(
+                        Icons.favorite,
+                        size: 18,
+                        color: GlossaColors.redAction,
+                      ),
+                      SizedBox(width: 3),
+                      Icon(Icons.favorite, size: 18, color: Color(0xFFB9C5D4)),
+                    ],
                   ),
-                  Positioned(
-                    right: width * .09,
-                    top: height * .26,
-                    child: _cloud(width * .15),
+                ),
+              ],
+              // The VS badge sits below the combat layer so a spell, a
+              // slash or a flying enemy can never be hidden behind it.
+              Positioned(
+                left: width * .5 - 22,
+                top: height * .14,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: rematch
+                        ? GlossaColors.redAction
+                        : GlossaColors.yellowPrimary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: GlossaColors.blueNavy, width: 3),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: GlossaColors.blueNavy,
+                        offset: Offset(2, 3),
+                      ),
+                    ],
                   ),
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: height * .17,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(
-                        9,
-                        (_) => Container(
-                          width: 15,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE7B83D),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
+                  child: Text(
+                    'VS',
+                    style: GlossaTypography.headlineSmall.copyWith(
+                      color: rematch
+                          ? GlossaColors.white
+                          : GlossaColors.blueNavy,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
+              ),
+              // The step / review counter sits in the empty sky corner of the
+              // battlefield, so it names the current position without
+              // stealing vertical space from the exercise cards.
+              if (statusLabel != null)
+                Positioned(
+                  left: 10,
+                  top: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: GlossaColors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: GlossaColors.blueNavy,
+                        width: 2,
+                      ),
+                    ),
+                    child: Text(
+                      statusLabel!,
+                      maxLines: 1,
+                      style: GlossaTypography.labelSmall.copyWith(
+                        color: rematch
+                            ? GlossaColors.redAction
+                            : GlossaColors.blueNavy,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0,
                       ),
                     ),
                   ),
-                ] else ...[
-                  for (final point in const [
-                    Offset(.08, .20),
-                    Offset(.47, .22),
-                    Offset(.84, .17),
-                    Offset(.62, .38),
-                    Offset(.16, .40),
-                  ])
-                    Positioned(
-                      left: width * point.dx,
-                      top: height * point.dy,
-                      child: const Icon(
-                        Icons.square_rounded,
-                        size: 5,
-                        color: GlossaColors.yellowPrimary,
-                      ),
-                    ),
-                ],
-                if (rematch) ...[
-                  Positioned(
-                    top: 10,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 28,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: GlossaColors.redAction,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: GlossaColors.blueNavy,
-                            width: 2,
-                          ),
-                        ),
-                        child: Text(
-                          'REMATCH',
-                          style: GlossaTypography.labelMedium.copyWith(
-                            color: GlossaColors.white,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const Positioned(
-                    left: 12,
-                    top: 48,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.favorite,
-                          size: 18,
-                          color: GlossaColors.redAction,
-                        ),
-                        SizedBox(width: 3),
-                        Icon(
-                          Icons.favorite,
-                          size: 18,
-                          color: GlossaColors.redAction,
-                        ),
-                        SizedBox(width: 3),
-                        Icon(
-                          Icons.favorite,
-                          size: 18,
-                          color: Color(0xFFB9C5D4),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
+              // The animated combat layer owns the hero and the enemy. The
+              // static portraits are only used when no combat arena is
+              // hosted, so a character is never rendered twice.
+              if (battlefield != null)
+                Positioned.fill(child: battlefield!)
+              else ...[
                 Positioned(
                   left: width * .10,
                   bottom: height * .18,
@@ -264,59 +371,25 @@ class LessonBattleHud extends StatelessWidget {
                       ? SizedBox(width: spriteSize, height: spriteSize)
                       : LessonEnemyPortrait(enemy: enemy!, size: spriteSize),
                 ),
-                Positioned(
-                  left: width * .5 - 28,
-                  top: height * .40,
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: rematch
-                          ? GlossaColors.redAction
-                          : GlossaColors.yellowPrimary,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: GlossaColors.blueNavy,
-                        width: 3,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: GlossaColors.blueNavy,
-                          offset: Offset(2, 3),
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      'VS',
-                      style: GlossaTypography.headlineSmall.copyWith(
-                        color: rematch
-                            ? GlossaColors.white
-                            : GlossaColors.blueNavy,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 10,
-                  bottom: 8,
-                  child: _namePill(
-                    '$heroName · Lv $heroLevel',
-                    width: width * .34,
-                  ),
-                ),
-                Positioned(
-                  right: 10,
-                  bottom: 8,
-                  child: _namePill(enemy?.name ?? 'Enemy', width: width * .34),
-                ),
               ],
-            ),
+              Positioned(
+                left: 10,
+                bottom: 8,
+                child: _namePill(
+                  '$heroName · Lv $heroLevel',
+                  width: width * .34,
+                ),
+              ),
+              Positioned(
+                right: 10,
+                bottom: 8,
+                child: _namePill(enemy?.name ?? 'Enemy', width: width * .34),
+              ),
+            ],
           ),
-        );
-      },
-    ),
+        ),
+      );
+    },
   );
 
   @override
@@ -486,104 +559,6 @@ class LessonTopBar extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Compact battle arena: hero and enemy sprites face each other across an
-/// open middle zone reserved for future attack animations. The enemy HP bar
-/// drains as exercises are answered correctly, and the lesson status label
-/// sits in the middle so no vertical space is wasted.
-class LessonBattleArena extends StatelessWidget {
-  const LessonBattleArena({
-    super.key,
-    required this.heroIndex,
-    required this.heroLevel,
-    required this.enemy,
-    required this.totalExercises,
-    required this.correctAnswers,
-    this.statusLabel,
-    this.reviewingMistakes = false,
-  });
-
-  final int heroIndex;
-  final int heroLevel;
-  final LessonEnemy? enemy;
-  final int totalExercises;
-  final int correctAnswers;
-  final String? statusLabel;
-  final bool reviewingMistakes;
-
-  @override
-  Widget build(BuildContext context) {
-    final maxHp = totalExercises <= 0 ? 1 : totalExercises;
-    final enemyHp = (maxHp - correctAnswers).clamp(0, maxHp);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        HeroAvatar(
-          heroIndex: heroIndex,
-          level: heroLevel,
-          size: 60,
-          showBorder: false,
-          showShadow: true,
-          animateIdle: true,
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (statusLabel != null)
-                  Text(
-                    statusLabel!,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GlossaTypography.bodySmall.copyWith(
-                      color: reviewingMistakes
-                          ? GlossaColors.redAction
-                          : GlossaColors.textSubtle,
-                      fontWeight: reviewingMistakes ? FontWeight.w800 : null,
-                    ),
-                  )
-                else
-                  Text(
-                    'VS',
-                    style: GlossaTypography.headlineSmall.copyWith(
-                      color: GlossaColors.textSubtle,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                // Reserved space for the upcoming attack animations.
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
-        ),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (enemy == null)
-              const SizedBox(width: 60, height: 60)
-            else
-              LessonEnemyPortrait(enemy: enemy!, size: 60),
-            const SizedBox(height: 4),
-            SizedBox(
-              width: 60,
-              child: GlossaProgressBar(
-                progress: 1 - enemyHp / maxHp,
-                height: 8,
-                animationDuration: GlossaMotion.selection,
-              ),
-            ),
-          ],
         ),
       ],
     );
@@ -858,10 +833,7 @@ class LessonFeedbackBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: feedbackColor.withValues(alpha: correct ? 0.18 : 0.12),
         borderRadius: BorderRadius.circular(Spacing.cardRadius),
-        border: Border.all(
-          color: feedbackColor,
-          width: 2,
-        ),
+        border: Border.all(color: feedbackColor, width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,0 +1,201 @@
+{
+  "frames": [
+    {
+      "filename": "sand_scorpion_attack_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 100
+    },
+    {
+      "filename": "sand_scorpion_attack_01",
+      "frame": {
+        "x": 193,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 90
+    },
+    {
+      "filename": "sand_scorpion_attack_02",
+      "frame": {
+        "x": 386,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 100
+    },
+    {
+      "filename": "sand_scorpion_attack_03",
+      "frame": {
+        "x": 579,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 70
+    },
+    {
+      "filename": "sand_scorpion_attack_04",
+      "frame": {
+        "x": 772,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 80
+    },
+    {
+      "filename": "sand_scorpion_attack_05",
+      "frame": {
+        "x": 965,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 100
+    },
+    {
+      "filename": "sand_scorpion_attack_06",
+      "frame": {
+        "x": 1158,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 110
+    },
+    {
+      "filename": "sand_scorpion_attack_07",
+      "frame": {
+        "x": 1351,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 193,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 193,
+        "h": 168
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "sand_scorpion_attack.png",
+    "size": {
+      "w": 1544,
+      "h": 168
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "attack",
+        "from": 0,
+        "to": 7,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 4,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

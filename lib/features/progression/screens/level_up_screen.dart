@@ -44,6 +44,31 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
     }
   }
 
+  /// Compact chips that keep the checkpoint, replay and mistake details of
+  /// the previous results screen without loosening the compact layout.
+  List<String> _detailChips(GameState gs, Lesson? lesson) {
+    final labels = <String>[];
+    if (lesson?.isCheckpoint == true) {
+      labels.add('Checkpoint · ${gs.lastPassingThreshold}% required');
+    }
+    if (gs.lastAlreadyCompleted) labels.add('Replay');
+    if (gs.lastXpEarned != gs.lastEarnedXp) {
+      // A replay (or a run below the previous best) earns a different amount
+      // of XP than the lesson itself is worth. Both numbers stay visible so
+      // the reward never looks bigger than it is.
+      labels.add('Credited ${gs.lastXpEarned} XP');
+    }
+    if (gs.lastMistakesCorrected > 0) {
+      labels.add('Mistakes corrected: ${gs.lastMistakesCorrected}');
+    }
+    if (gs.lastTotalQuestions > 0) {
+      labels.add(
+        'Mastered: ${gs.lastMasteredExercises}/${gs.lastTotalQuestions}',
+      );
+    }
+    return labels;
+  }
+
   @override
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
@@ -147,6 +172,10 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                           ),
                         ],
                       ),
+                      if (_detailChips(gs, lesson).isNotEmpty) ...[
+                        const SizedBox(height: Spacing.sm),
+                        _DetailChips(labels: _detailChips(gs, lesson)),
+                      ],
                       const SizedBox(height: Spacing.lg),
                       _XpProgressCard(
                         level: user.level,
@@ -374,6 +403,42 @@ class _BurstPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+class _DetailChips extends StatelessWidget {
+  const _DetailChips({required this.labels});
+
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    spacing: Spacing.xs,
+    runSpacing: Spacing.xs,
+    children: [
+      for (final label in labels)
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Spacing.sm,
+            vertical: 3,
+          ),
+          decoration: BoxDecoration(
+            color: GlossaColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: GlossaColors.blueNavy, width: 2),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GlossaTypography.labelSmall.copyWith(
+              color: GlossaColors.blueNavy,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0,
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 class _MetricCard extends StatelessWidget {
   const _MetricCard({
     required this.title,
@@ -507,16 +572,25 @@ class _XpProgressCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Spacing.sm),
-              Text(
-                '$currentXp / $nextLevelXp XP',
-                style: GlossaTypography.labelMedium.copyWith(
-                  fontWeight: FontWeight.w900,
+              Expanded(
+                child: Text(
+                  '$currentXp / $nextLevelXp XP',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GlossaTypography.labelMedium.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                'Lv ${level + 1} in $remaining XP',
-                style: GlossaTypography.bodySmall,
+              const SizedBox(width: Spacing.sm),
+              Flexible(
+                child: Text(
+                  'Lv ${level + 1} in $remaining XP',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: GlossaTypography.bodySmall,
+                ),
               ),
             ],
           ),

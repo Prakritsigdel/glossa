@@ -101,7 +101,7 @@ def make_lesson_with_exercises(session, lesson_id, unit, published=False,
 
 
 class TestExercisePayloadStructure(unittest.TestCase):
-    def test_retired_tile_formats_are_not_active_payloads(self):
+    def test_active_tile_formats_and_retired_word_order_payloads(self):
         translate = Exercise(
             id="tile_translate", lesson_id="test_lesson",
             exercise_type="translate", instruction="Translate the word",
@@ -127,8 +127,26 @@ class TestExercisePayloadStructure(unittest.TestCase):
             correct_answer_config={"correct_sequence": ["o1", "o2"]},
         )
 
-        self.assertFalse(is_exercise_payload_valid(translate))
+        # Translation tiles are an active format again, so a complete tile
+        # payload is playable.
+        self.assertTrue(is_exercise_payload_valid(translate))
+        # wordOrder is still retired: it never becomes an active payload.
         self.assertFalse(is_exercise_payload_valid(word_order))
+
+        # A translation without a valid correct sequence stays unplayable.
+        broken = Exercise(
+            id="tile_translate_broken", lesson_id="test_lesson",
+            exercise_type="translate", instruction="Translate the word",
+            sequence=3, options=[],
+            word_tiles=[
+                {"id": "t1", "text": "TEST-ONE", "is_devanagari": True,
+                 "romanization": "test-one"},
+                {"id": "t2", "text": "TEST-TWO", "is_devanagari": True,
+                 "romanization": "test-two"},
+            ],
+            correct_answer_config={"correct_sequence": ["missing-tile"]},
+        )
+        self.assertFalse(is_exercise_payload_valid(broken))
 
     def test_picture_to_word_rejects_unknown_illustration_key(self):
         exercise = Exercise(

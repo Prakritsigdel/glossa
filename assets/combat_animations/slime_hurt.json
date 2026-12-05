@@ -1,0 +1,135 @@
+{
+  "frames": [
+    {
+      "filename": "slime_hurt_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "sourceSize": {
+        "w": 180,
+        "h": 180
+      },
+      "duration": 80
+    },
+    {
+      "filename": "slime_hurt_01",
+      "frame": {
+        "x": 180,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "sourceSize": {
+        "w": 180,
+        "h": 180
+      },
+      "duration": 90
+    },
+    {
+      "filename": "slime_hurt_02",
+      "frame": {
+        "x": 360,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "sourceSize": {
+        "w": 180,
+        "h": 180
+      },
+      "duration": 110
+    },
+    {
+      "filename": "slime_hurt_03",
+      "frame": {
+        "x": 540,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "sourceSize": {
+        "w": 180,
+        "h": 180
+      },
+      "duration": 100
+    },
+    {
+      "filename": "slime_hurt_04",
+      "frame": {
+        "x": 720,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 180
+      },
+      "sourceSize": {
+        "w": 180,
+        "h": 180
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "slime_hurt.png",
+    "size": {
+      "w": 900,
+      "h": 180
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "hurt",
+        "from": 0,
+        "to": 4,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 1,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.9166666666666666
+    }
+  }
+}

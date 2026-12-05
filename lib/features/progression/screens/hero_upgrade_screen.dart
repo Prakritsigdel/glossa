@@ -235,31 +235,6 @@ class _HeroTransformation extends StatelessWidget {
   );
 }
 
-class _ClassTitlePill extends StatelessWidget {
-  const _ClassTitlePill({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(top: 2),
-    padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: 4),
-    decoration: BoxDecoration(
-      color: GlossaColors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: GlossaColors.blueNavy, width: 2.5),
-      boxShadow: const [GlossaColors.hardCardShadow],
-    ),
-    child: Text(
-      title,
-      style: GlossaTypography.labelLarge.copyWith(
-        color: GlossaColors.blueNavy,
-        fontWeight: FontWeight.w900,
-      ),
-    ),
-  );
-}
-
 class _StatsCard extends StatelessWidget {
   const _StatsCard({required this.stats});
 

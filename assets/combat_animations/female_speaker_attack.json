@@ -1,0 +1,201 @@
+{
+  "frames": [
+    {
+      "filename": "female_speaker_attack_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 100
+    },
+    {
+      "filename": "female_speaker_attack_01",
+      "frame": {
+        "x": 244,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 90
+    },
+    {
+      "filename": "female_speaker_attack_02",
+      "frame": {
+        "x": 488,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 100
+    },
+    {
+      "filename": "female_speaker_attack_03",
+      "frame": {
+        "x": 732,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 70
+    },
+    {
+      "filename": "female_speaker_attack_04",
+      "frame": {
+        "x": 976,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 80
+    },
+    {
+      "filename": "female_speaker_attack_05",
+      "frame": {
+        "x": 1220,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 100
+    },
+    {
+      "filename": "female_speaker_attack_06",
+      "frame": {
+        "x": 1464,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 110
+    },
+    {
+      "filename": "female_speaker_attack_07",
+      "frame": {
+        "x": 1708,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 244,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 244,
+        "h": 262
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "female_speaker_attack.png",
+    "size": {
+      "w": 1952,
+      "h": 262
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "attack",
+        "from": 0,
+        "to": 7,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 4,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

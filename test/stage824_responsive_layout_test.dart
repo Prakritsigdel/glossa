@@ -339,6 +339,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Name the picture'));
+      // The battlefield takes vertical space on short viewports, so the
+      // answer card is reached by scrolling the exercise content first.
+      await tester.ensureVisible(
+        find.text('An exceptionally long Newari answer 0').first,
+      );
       await tester.tap(
         find.text('An exceptionally long Newari answer 0').first,
       );
@@ -501,8 +506,11 @@ void main() {
             );
             await tester.pumpAndSettle();
 
-            expect(find.text('CHECKPOINT NOT PASSED'), findsOneWidget);
+            // The compact completion screen keeps the failed-checkpoint
+            // state, the mistake details and the retry action.
+            expect(find.text('Try again!'), findsOneWidget);
             expect(find.textContaining('Mistakes corrected'), findsOneWidget);
+            expect(find.textContaining('Checkpoint ·'), findsOneWidget);
             await tester.ensureVisible(find.text('Retry Lesson'));
             expect(find.text('Retry Lesson'), findsOneWidget);
             expect(

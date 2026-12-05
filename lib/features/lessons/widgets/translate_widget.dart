@@ -21,11 +21,15 @@ class TranslateContent extends ConsumerStatefulWidget {
   final VoidCallback onComplete;
   final bool review;
 
+  /// Called once for every backend-accepted outcome of this exercise.
+  final Future<void> Function(bool)? onOutcome;
+
   const TranslateContent({
     super.key,
     required this.exercise,
     required this.onComplete,
     this.review = false,
+    this.onOutcome,
   });
 
   @override
@@ -86,6 +90,15 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
             review: review,
             selectedTileIds: List.from(_selectedTileIds),
           );
+      if (!mounted) return;
+      setState(() {
+        _submitted = true;
+        _isCorrect = result['correct'] == true;
+        _result = result;
+      });
+      // The combat beat runs before the action unlocks, so a fast tap can
+      // never skip the animation or queue a second attack.
+      await widget.onOutcome?.call(result['correct'] == true);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -95,13 +108,6 @@ class _TranslateContentState extends ConsumerState<TranslateContent> {
     } finally {
       if (mounted) setState(() => _isChecking = false);
     }
-
-    if (!mounted) return;
-    setState(() {
-      _submitted = true;
-      _isCorrect = result['correct'] == true;
-      _result = result;
-    });
   }
 
   void _tryReviewAgain() {

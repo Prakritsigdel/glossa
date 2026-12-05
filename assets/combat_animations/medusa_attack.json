@@ -1,0 +1,201 @@
+{
+  "frames": [
+    {
+      "filename": "medusa_attack_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 100
+    },
+    {
+      "filename": "medusa_attack_01",
+      "frame": {
+        "x": 210,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 90
+    },
+    {
+      "filename": "medusa_attack_02",
+      "frame": {
+        "x": 420,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 100
+    },
+    {
+      "filename": "medusa_attack_03",
+      "frame": {
+        "x": 630,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 70
+    },
+    {
+      "filename": "medusa_attack_04",
+      "frame": {
+        "x": 840,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 80
+    },
+    {
+      "filename": "medusa_attack_05",
+      "frame": {
+        "x": 1050,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 100
+    },
+    {
+      "filename": "medusa_attack_06",
+      "frame": {
+        "x": 1260,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 110
+    },
+    {
+      "filename": "medusa_attack_07",
+      "frame": {
+        "x": 1470,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "medusa_attack.png",
+    "size": {
+      "w": 1680,
+      "h": 205
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "attack",
+        "from": 0,
+        "to": 7,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 4,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

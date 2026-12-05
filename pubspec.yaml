@@ -27,7 +27,10 @@ flutter:
     - assets/branding/
     - assets/animations/
     - assets/characters/
+    - assets/combat_animations/
+    - assets/combat_effects/
     - assets/enemies/
+    - assets/hero_animations/
     - assets/icons/
 
   fonts:

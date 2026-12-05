@@ -374,7 +374,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('CHECKPOINT NOT PASSED'), findsOneWidget);
+    // The compact completion screen shows the failed-checkpoint state and
+    // offers the retry action.
+    expect(find.text('Try again!'), findsOneWidget);
     await tester.ensureVisible(find.text('Retry Lesson'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Retry Lesson'));
@@ -422,8 +424,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('CHECKPOINT PASSED'), findsOneWidget);
-      expect(find.text('Words learned'), findsNothing);
+      // The compact completion screen shows the passed-checkpoint state and
+      // keeps the new-word presentation instead of the old "Words learned"
+      // section.
+      expect(find.text('Lesson complete!'), findsOneWidget);
+      expect(find.textContaining('New words'), findsOneWidget);
       await tester.ensureVisible(find.text('Continue'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));

@@ -11,6 +11,7 @@ import 'package:glossa_app/core/constants/spacing.dart';
 import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/simple_illustration.dart';
+import 'package:glossa_app/features/lessons/widgets/battle_combat.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_battle.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
 import 'package:glossa_app/features/lessons/widgets/translate_widget.dart';
@@ -90,10 +91,65 @@ class LessonRunnerScreen extends ConsumerStatefulWidget {
 class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   bool _completing = false;
   bool _advancing = false;
+  int? _lastCombatCorrectAnswers;
+  Future<void> _combatQueue = Future<void>.value();
+  final GlobalKey<LessonBattleArenaState> _arenaKey =
+      GlobalKey<LessonBattleArenaState>();
+
+  /// Visual-only combat: called once per backend-accepted answer outcome.
+  ///
+  /// Accepted outcomes are serialized so a fast matching exercise cannot
+  /// overlap attacks, while no accepted outcome is silently discarded. The
+  /// authoritative answer count is captured when the outcome is accepted (not
+  /// when the queued animation finally starts) so every validated increment
+  /// drains exactly one health step at its own impact frame.
+  Future<void> _handleBattleOutcome(bool correct) {
+    final validatedCorrectAnswers = ref
+        .read(gameStateProvider)
+        .correctAnswersInLesson;
+    final applyDamage =
+        correct &&
+        validatedCorrectAnswers >
+            (_lastCombatCorrectAnswers ?? validatedCorrectAnswers);
+    _lastCombatCorrectAnswers = validatedCorrectAnswers;
+
+    final next = _combatQueue.then(
+      (_) => _performBattleOutcome(
+        correct,
+        validatedCorrectAnswers: validatedCorrectAnswers,
+        applyDamage: applyDamage,
+      ),
+    );
+    _combatQueue = next.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return next;
+  }
+
+  Future<void> _performBattleOutcome(
+    bool correct, {
+    required int validatedCorrectAnswers,
+    required bool applyDamage,
+  }) async {
+    final arena = _arenaKey.currentState;
+    if (arena == null) return;
+    if (correct) {
+      await arena.runHeroAttack(
+        validatedCorrectAnswers: validatedCorrectAnswers,
+        applyDamage: applyDamage,
+      );
+    } else {
+      await arena.runEnemyAttack();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _lastCombatCorrectAnswers = ref
+        .read(gameStateProvider)
+        .correctAnswersInLesson;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(gameStateProvider).needsCompletion) {
         unawaited(_completeSavedRun());
@@ -187,6 +243,19 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     setState(() => _completing = true);
     try {
       await ref.read(gameStateProvider.notifier).completeLesson();
+      if (!mounted) return;
+      // Show the final combat beat before the results screen; completion,
+      // rewards and navigation destinations are unchanged. A failed
+      // checkpoint plays the hero defeat, never an enemy defeat.
+      final passed = ref.read(gameStateProvider).lastPassed;
+      final arena = _arenaKey.currentState;
+      if (arena != null) {
+        if (passed) {
+          await arena.playEnemyDefeat();
+        } else {
+          await arena.playHeroDefeat();
+        }
+      }
       if (mounted) {
         ref.invalidate(townMapProvider);
         context.go(AppRoutes.levelUp);
@@ -295,7 +364,33 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                   totalSteps: totalSteps,
                   exerciseXp: exercise.xp,
                   rematch: gs.isReviewingMistakes,
+                  statusLabel: gs.isReviewingMistakes
+                      ? 'Review $currentStep of $totalSteps'
+                      : 'Step $currentStep of $totalSteps',
                   onLeave: _showLeaveDialog,
+                  // The registry-driven combat arena is hosted inside the
+                  // new battlefield container, so there is exactly one
+                  // battlefield and one rendering per character.
+                  battlefield: LessonBattleArena(
+                    key: _arenaKey,
+                    showBackdrop: false,
+                    showStatusRow: false,
+                    groundLineFactor: 0.18,
+                    heroIndex: gs.user.heroIndex,
+                    heroLevel: gs.user.level,
+                    heroClassName: gs.user.heroClassName,
+                    enemy: LessonEnemy.forLesson(
+                      gs.activeLessonId,
+                      isCheckpoint: lesson?.isCheckpoint ?? false,
+                      isCapstone: lesson?.isCapstone ?? false,
+                    ),
+                    totalExercises: gs.exercises.length,
+                    correctAnswers: gs.correctAnswersInLesson,
+                    statusLabel: gs.isReviewingMistakes
+                        ? 'Review'
+                        : 'Step $currentStep of $totalSteps',
+                    reviewingMistakes: gs.isReviewingMistakes,
+                  ),
                 ),
                 const SizedBox(height: Spacing.md),
                 Expanded(
@@ -324,6 +419,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           key: ValueKey('${exercise.id}-${gameState.isReviewingMistakes}'),
           exercise: exercise,
           onContinue: onContinue,
+          onOutcome: _handleBattleOutcome,
         );
       case ExerciseType.fillBlank:
         return _ChoiceExercise(
@@ -334,6 +430,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           fillBlank: true,
           review: gameState.isReviewingMistakes,
           onContinue: onContinue,
+          onOutcome: _handleBattleOutcome,
         );
       case ExerciseType.pictureToWord:
         return _ChoiceExercise(
@@ -344,6 +441,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           fillBlank: false,
           review: gameState.isReviewingMistakes,
           onContinue: onContinue,
+          onOutcome: _handleBattleOutcome,
         );
       case ExerciseType.wordToPicture:
         return _WordToPictureExercise(
@@ -353,6 +451,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           exercise: exercise,
           review: gameState.isReviewingMistakes,
           onContinue: onContinue,
+          onOutcome: _handleBattleOutcome,
         );
       case ExerciseType.translate:
         return TranslateContent(
@@ -362,12 +461,17 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           exercise: exercise,
           onComplete: onContinue,
           review: gameState.isReviewingMistakes,
+          onOutcome: _handleBattleOutcome,
         );
       case ExerciseType.wordOrder:
         return WordOrderContent(
-          key: ValueKey('${exercise.id}-${gameState.isReviewingMistakes}'),
+          key: ValueKey(
+            '${exercise.id}-${gameState.isReviewingMistakes}-${gameState.reviewRetryNonce}',
+          ),
           exercise: exercise,
           onComplete: onContinue,
+          review: gameState.isReviewingMistakes,
+          onOutcome: _handleBattleOutcome,
         );
       case ExerciseType.dialogueComplete:
         return DialogueCompleteContent(
@@ -375,6 +479,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
           exercise: exercise,
           onComplete: onContinue,
           review: gameState.isReviewingMistakes,
+          onOutcome: _handleBattleOutcome,
         );
     }
   }
@@ -487,12 +592,16 @@ class _ChoiceExercise extends ConsumerStatefulWidget {
     required this.fillBlank,
     required this.review,
     required this.onContinue,
+    this.onOutcome,
   });
 
   final Exercise exercise;
   final bool fillBlank;
   final bool review;
   final VoidCallback onContinue;
+
+  /// Called once for every backend-accepted outcome of this exercise.
+  final Future<void> Function(bool)? onOutcome;
 
   @override
   ConsumerState<_ChoiceExercise> createState() => _ChoiceExerciseState();
@@ -511,22 +620,30 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
     _submissionId ??= _createSubmissionId();
     setState(() => _checking = true);
     try {
-      final result = await ref
-          .read(gameStateProvider.notifier)
-          .submitExerciseAnswer(
-            widget.exercise.id,
-            submissionId: _submissionId,
-            review: widget.review,
-            selectedOptionId: selectedId,
-          );
-      if (mounted) {
-        setState(() {
-          _result = result;
-          _error = null;
-        });
+      late final Map<String, dynamic> result;
+      try {
+        result = await ref
+            .read(gameStateProvider.notifier)
+            .submitExerciseAnswer(
+              widget.exercise.id,
+              submissionId: _submissionId,
+              review: widget.review,
+              selectedOptionId: selectedId,
+            );
+      } catch (_) {
+        if (mounted) {
+          setState(() => _error = 'Unable to check your answer.');
+        }
+        return;
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to check your answer.');
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _error = null;
+      });
+      // The combat beat runs before the action unlocks, so a fast tap can
+      // never skip the animation or queue a second attack.
+      await widget.onOutcome?.call(result['correct'] == true);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -656,17 +773,19 @@ class _ChoiceExerciseState extends ConsumerState<_ChoiceExercise> {
                 ? GlossaButton(
                     label: 'Try Again',
                     style: GlossaButtonStyle.dark,
-                    onPressed: () => setState(() {
-                      _selectedId = null;
-                      _submissionId = null;
-                      _result = null;
-                      _error = null;
-                    }),
+                    onPressed: _checking
+                        ? null
+                        : () => setState(() {
+                            _selectedId = null;
+                            _submissionId = null;
+                            _result = null;
+                            _error = null;
+                          }),
                   )
                 : GlossaButton(
                     label: 'Continue',
                     style: GlossaButtonStyle.dark,
-                    onPressed: widget.onContinue,
+                    onPressed: _checking ? null : widget.onContinue,
                   )),
     );
   }
@@ -846,10 +965,14 @@ class _MatchWordsExercise extends ConsumerStatefulWidget {
     super.key,
     required this.exercise,
     required this.onContinue,
+    this.onOutcome,
   });
 
   final Exercise exercise;
   final VoidCallback onContinue;
+
+  /// Called once for every backend-accepted pair outcome.
+  final Future<void> Function(bool)? onOutcome;
 
   @override
   ConsumerState<_MatchWordsExercise> createState() =>
@@ -868,9 +991,14 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
   bool _wrongPair = false;
   Timer? _wrongPairTimer;
   bool _checking = false;
+  bool _combatPlaying = false;
+  int _pendingCombatCount = 0;
 
   void _attack() {
     if (_feedback != null) {
+      // The forward action waits for the queued combat beat, so the lesson
+      // can never advance while an attack is still playing.
+      if (_combatPlaying) return;
       widget.onContinue();
       return;
     }
@@ -910,13 +1038,19 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
     _submissionId ??= _createSubmissionId();
     setState(() => _checking = true);
     try {
-      final result = await ref
-          .read(gameStateProvider.notifier)
-          .submitExerciseAnswer(
-            widget.exercise.id,
-            submissionId: _submissionId,
-            selectedPairs: {devanagariId: englishId},
-          );
+      late final Map<String, dynamic> result;
+      try {
+        result = await ref
+            .read(gameStateProvider.notifier)
+            .submitExerciseAnswer(
+              widget.exercise.id,
+              submissionId: _submissionId,
+              selectedPairs: {devanagariId: englishId},
+            );
+      } catch (_) {
+        if (mounted) setState(() => _error = 'Unable to check this pair.');
+        return;
+      }
       if (!mounted) return;
       final pairs = result['matched_pairs'];
       final pairCorrect = result['pair_correct'] == true;
@@ -936,6 +1070,7 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
           _selectedEnglish = null;
         }
       });
+      _queueCombatOutcome(pairCorrect);
       if (!pairCorrect && result['is_final'] != true) {
         _wrongPairTimer?.cancel();
         _wrongPairTimer = Timer(const Duration(milliseconds: 1500), () {
@@ -947,11 +1082,33 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
           });
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to check this pair.');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
+  }
+
+  /// Queues the combat beat for one accepted pair outcome.
+  ///
+  /// The runner serializes the animations, so this only tracks how many
+  /// beats are still in flight; the Continue button stays disabled until the
+  /// last one finished.
+  void _queueCombatOutcome(bool correct) {
+    final combat = widget.onOutcome?.call(correct) ?? Future<void>.value();
+    setState(() {
+      _pendingCombatCount++;
+      _combatPlaying = true;
+    });
+    unawaited(
+      combat
+          .then<void>((_) {}, onError: (Object _, StackTrace _) {})
+          .whenComplete(() {
+            if (!mounted) return;
+            setState(() {
+              _pendingCombatCount = (_pendingCombatCount - 1).clamp(0, 1 << 20);
+              _combatPlaying = _pendingCombatCount > 0;
+            });
+          }),
+    );
   }
 
   void _selectNewari(String id) {
@@ -1126,7 +1283,7 @@ class _MatchWordsExerciseState extends ConsumerState<_MatchWordsExercise> {
           : GlossaButton(
               label: 'Attack!',
               style: GlossaButtonStyle.dark,
-              onPressed: _attack,
+              onPressed: _combatPlaying ? null : _attack,
             ),
     );
   }
@@ -1223,11 +1380,15 @@ class _WordToPictureExercise extends ConsumerStatefulWidget {
     required this.exercise,
     required this.review,
     required this.onContinue,
+    this.onOutcome,
   });
 
   final Exercise exercise;
   final bool review;
   final VoidCallback onContinue;
+
+  /// Called once for every backend-accepted outcome of this exercise.
+  final Future<void> Function(bool)? onOutcome;
 
   @override
   ConsumerState<_WordToPictureExercise> createState() =>
@@ -1248,24 +1409,28 @@ class _WordToPictureExerciseState
     _submissionId ??= _createSubmissionId();
     setState(() => _checking = true);
     try {
-      final result = await ref
-          .read(gameStateProvider.notifier)
-          .submitExerciseAnswer(
-            widget.exercise.id,
-            submissionId: _submissionId,
-            review: widget.review,
-            selectedOptionId: selectedId,
-          );
-      if (mounted) {
-        setState(() {
-          _feedback = result;
-          _error = null;
-        });
+      late final Map<String, dynamic> result;
+      try {
+        result = await ref
+            .read(gameStateProvider.notifier)
+            .submitExerciseAnswer(
+              widget.exercise.id,
+              submissionId: _submissionId,
+              review: widget.review,
+              selectedOptionId: selectedId,
+            );
+      } catch (_) {
+        if (mounted) {
+          setState(() => _error = 'Unable to check your answer.');
+        }
+        return;
       }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Unable to check your answer.');
-      }
+      if (!mounted) return;
+      setState(() {
+        _feedback = result;
+        _error = null;
+      });
+      await widget.onOutcome?.call(result['correct'] == true);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -1377,17 +1542,19 @@ class _WordToPictureExerciseState
                 ? GlossaButton(
                     label: 'Try Again',
                     style: GlossaButtonStyle.dark,
-                    onPressed: () => setState(() {
-                      _selectedId = null;
-                      _submissionId = null;
-                      _feedback = null;
-                      _error = null;
-                    }),
+                    onPressed: _checking
+                        ? null
+                        : () => setState(() {
+                            _selectedId = null;
+                            _submissionId = null;
+                            _feedback = null;
+                            _error = null;
+                          }),
                   )
                 : GlossaButton(
                     label: 'Continue',
                     style: GlossaButtonStyle.dark,
-                    onPressed: widget.onContinue,
+                    onPressed: _checking ? null : widget.onContinue,
                   )),
     );
   }

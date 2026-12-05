@@ -1,0 +1,135 @@
+{
+  "frames": [
+    {
+      "filename": "medusa_hurt_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 80
+    },
+    {
+      "filename": "medusa_hurt_01",
+      "frame": {
+        "x": 210,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 100
+    },
+    {
+      "filename": "medusa_hurt_02",
+      "frame": {
+        "x": 420,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 120
+    },
+    {
+      "filename": "medusa_hurt_03",
+      "frame": {
+        "x": 630,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 130
+    },
+    {
+      "filename": "medusa_hurt_04",
+      "frame": {
+        "x": 840,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 210,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 210,
+        "h": 205
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "medusa_hurt.png",
+    "size": {
+      "w": 1050,
+      "h": 205
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "hurt",
+        "from": 0,
+        "to": 4,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 1,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

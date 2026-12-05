@@ -15,11 +15,15 @@ class DialogueCompleteContent extends ConsumerStatefulWidget {
   final VoidCallback onComplete;
   final bool review;
 
+  /// Called once for every backend-accepted outcome of this exercise.
+  final Future<void> Function(bool)? onOutcome;
+
   const DialogueCompleteContent({
     super.key,
     required this.exercise,
     required this.onComplete,
     this.review = false,
+    this.onOutcome,
   });
 
   @override
@@ -78,6 +82,9 @@ class _DialogueCompleteContentState
           );
       if (!mounted) return;
       setState(() => _result = result);
+      // The combat beat runs before the lesson advances, so a fast tap can
+      // never skip the animation or queue a second attack.
+      await widget.onOutcome?.call(result['correct'] == true);
       if (result['correct'] == true) {
         Future.delayed(const Duration(milliseconds: 700), () {
           if (mounted) widget.onComplete();
@@ -134,7 +141,6 @@ class _DialogueCompleteContentState
               style: GlossaTypography.bodyLarge,
             )
           else ...[
-            
             const SizedBox(height: Spacing.xs),
             SizedBox(
               width: 240,

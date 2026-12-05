@@ -24,7 +24,7 @@ from app.models import (
     Unit,
     User,
 )
-from app.progression import compute_hero_stats, level_state
+from app.progression import compute_hero_stats, exercise_xp_earned, level_state
 
 CONTENT = load_curriculum()
 LESSONS = CONTENT["lessons"]
@@ -120,6 +120,50 @@ class TestNewProgression(unittest.TestCase):
                 )
             )
 
+    def _selection_payload(self, exercise, correct=True):
+        """Build a type-specific selection payload for the active curriculum.
+
+        The curriculum now mixes option answers (fillBlank), tile answers
+        (translate) and dialogue answers (dialogueComplete), so every test
+        helper has to answer the exercise in its own format.
+        """
+        payload = {
+            "submission_id": uuid.uuid4().hex,
+            "exercise_id": exercise.id,
+        }
+        if exercise.exercise_type == "translate":
+            tile_ids = [tile["id"] for tile in exercise.word_tiles]
+            correct_sequence = list(
+                exercise.correct_answer_config["correct_sequence"]
+            )
+            if correct:
+                payload["selected_tile_ids"] = correct_sequence
+            else:
+                wrong = [tile for tile in tile_ids if tile not in correct_sequence]
+                payload["selected_tile_ids"] = wrong[:1] or correct_sequence
+            return payload
+        if exercise.exercise_type == "dialogueComplete":
+            answers = dict(exercise.correct_answer_config["dialogue_answers"])
+            if not correct:
+                blank_id = next(iter(answers))
+                wrong = next(
+                    option["id"]
+                    for option in exercise.options
+                    if option["id"] != answers[blank_id]
+                )
+                answers[blank_id] = wrong
+            payload["selected_dialogue_answers"] = answers
+            return payload
+        selected_id = exercise.answer_id
+        if not correct:
+            selected_id = next(
+                option["id"]
+                for option in exercise.options
+                if option["id"] != exercise.answer_id
+            )
+        payload["selected_option_id"] = selected_id
+        return payload
+
     def _answer_exercise(self, exercise, run_id, correct=True):
         if exercise.exercise_type == "matchWords":
             correct_pairs = exercise.correct_answer_config["pairs"]
@@ -155,55 +199,38 @@ class TestNewProgression(unittest.TestCase):
                     return response
             return response
 
-        selected_id = exercise.answer_id
-        if not correct:
-            selected_id = next(
-                option["id"]
-                for option in exercise.options
-                if option["id"] != exercise.answer_id
-            )
+        payload = self._selection_payload(exercise, correct)
         return self.client.post(
             f"/api/v1/lessons/{exercise.lesson_id}/answer",
-            json={
-                "run_id": run_id,
-                "submission_id": uuid.uuid4().hex,
-                "exercise_id": exercise.id,
-                "selected_option_id": selected_id,
-            },
+            json={"run_id": run_id, **payload},
         )
 
     def _review_exercise(self, exercise, run_id, *, correct=True):
-        selected_id = exercise.answer_id
-        if not correct:
-            selected_id = next(
-                option["id"]
-                for option in exercise.options
-                if option["id"] != exercise.answer_id
-            )
+        payload = self._selection_payload(exercise, correct)
         return self.client.post(
             f"/api/v1/lessons/{exercise.lesson_id}/answer",
-            json={
-                "run_id": run_id,
-                "submission_id": uuid.uuid4().hex,
-                "exercise_id": exercise.id,
-                "phase": "review",
-                "selected_option_id": selected_id,
-            },
+            json={"run_id": run_id, "phase": "review", **payload},
         )
 
-    def _complete_run(self, lesson_id, correct_count=None):
+    def _complete_run(self, lesson_id, correct_count=None, correct_predicate=None):
         exercises = self._exercises(lesson_id)
         run_id = uuid.uuid4().hex
         final_feedback = {}
+
+        def is_correct(exercise, index):
+            if correct_predicate is not None:
+                return bool(correct_predicate(exercise, index))
+            return correct_count is None or index < correct_count
+
         for index, exercise in enumerate(exercises):
-            correct = correct_count is None or index < correct_count
-            response = self._answer_exercise(exercise, run_id, correct)
+            response = self._answer_exercise(
+                exercise, run_id, is_correct(exercise, index)
+            )
             self.assertEqual(response.status_code, 200, response.text)
             final_feedback[exercise.id] = response.json()
         for index, exercise in enumerate(exercises):
             if (
-                correct_count is not None
-                and index >= correct_count
+                not is_correct(exercise, index)
                 and exercise.exercise_type != "matchWords"
             ):
                 response = self._review_exercise(exercise, run_id)
@@ -259,7 +286,7 @@ class TestNewProgression(unittest.TestCase):
         self.assertEqual(len(payloads), TOTAL_EXERCISES)
         self.assertEqual(
             {row["exercise_type"] for row in payloads},
-            {"matchWords", "fillBlank", "pictureToWord", "wordToPicture"},
+            {"matchWords", "fillBlank", "translate", "dialogueComplete"},
         )
         self.assertTrue(
             all(
@@ -303,7 +330,21 @@ class TestNewProgression(unittest.TestCase):
         )
         self.assertEqual(result_response.status_code, 200, result_response.text)
         result = result_response.json()
-        expected_earned = _source_xp(lesson_id, exercises[wrong_count:])
+        # A corrected mistake counts as mastered and earns half of its XP,
+        # exactly as the authoritative curriculum rules describe.
+        expected_earned = sum(
+            exercise_xp_earned(
+                source["xp"],
+                correct=index >= wrong_count,
+                # Matching mistakes are corrected inside the lesson and never
+                # earn review XP.
+                review_corrected=(
+                    index < wrong_count
+                    and source["type"] != "matchWords"
+                ),
+            )
+            for index, source in enumerate(lesson_source["exercises"])
+        )
         expected_missed_words = {
             exercise["target_word_id"]
             for index, exercise in enumerate(lesson_source["exercises"])
@@ -313,8 +354,17 @@ class TestNewProgression(unittest.TestCase):
         self.assertEqual(result["earned_xp"], expected_earned)
         self.assertEqual(result["credited_xp"], expected_earned)
         self.assertEqual(result["xp_max"], lesson_source["xp_max"])
+        # A matching mistake is corrected inside the lesson and stays wrong;
+        # every other mistake can be corrected during the review.
+        wrong_matching = sum(
+            1
+            for index, source in enumerate(lesson_source["exercises"])
+            if index < wrong_count and source["type"] == "matchWords"
+        )
+        self.assertEqual(result["correct_answers"], len(exercises) - wrong_matching)
+        self.assertEqual(result["mistakes_corrected"], wrong_count - wrong_matching)
         self.assertEqual(
-            result["correct_answers"], len(exercises) - wrong_count
+            result["mastered_exercises"], len(exercises) - wrong_matching
         )
         self.assertEqual(
             {row["id"] for row in result["missed_vocabulary"]},
@@ -456,7 +506,7 @@ class TestNewProgression(unittest.TestCase):
         exercise = next(
             item
             for item in self._exercises("L01")
-            if item.exercise_type != "matchWords"
+            if item.exercise_type == "fillBlank"
         )
         wrong_option = next(
             option["id"]
@@ -484,6 +534,78 @@ class TestNewProgression(unittest.TestCase):
         changed = {**payload, "selected_option_id": exercise.answer_id}
         self.assertEqual(self.client.post(path, json=changed).status_code, 409)
 
+    def test_tile_and_dialogue_answers_are_idempotent_per_submission_id(self):
+        exercises = self._exercises("L01")
+        translate = next(
+            item for item in exercises if item.exercise_type == "translate"
+        )
+        dialogue = next(
+            item for item in exercises if item.exercise_type == "dialogueComplete"
+        )
+        run_id = uuid.uuid4().hex
+        path = f"/api/v1/lessons/{translate.lesson_id}/answer"
+
+        tile_payload = self._selection_payload(translate, correct=False)
+        tile_payload["run_id"] = run_id
+        first = self.client.post(path, json=tile_payload)
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertFalse(first.json()["correct"])
+        # The same submission id returns the same feedback instead of
+        # answering twice.
+        self.assertEqual(
+            self.client.post(path, json=tile_payload).json(), first.json()
+        )
+        # A different answer under the same submission id is rejected.
+        changed = self._selection_payload(translate, correct=True)
+        changed["run_id"] = run_id
+        changed["submission_id"] = tile_payload["submission_id"]
+        self.assertEqual(self.client.post(path, json=changed).status_code, 409)
+
+        dialogue_payload = self._selection_payload(dialogue, correct=False)
+        dialogue_payload["run_id"] = run_id
+        first_dialogue = self.client.post(path, json=dialogue_payload)
+        self.assertEqual(first_dialogue.status_code, 200, first_dialogue.text)
+        self.assertFalse(first_dialogue.json()["correct"])
+        self.assertEqual(
+            self.client.post(path, json=dialogue_payload).json(),
+            first_dialogue.json(),
+        )
+
+    def test_start_replaces_an_unfinished_run_and_keeps_a_reviewed_one(self):
+        exercises = self._exercises("L01")
+        incorrect = next(
+            item for item in exercises if item.exercise_type != "matchWords"
+        )
+        run_id = uuid.uuid4().hex
+        for exercise in exercises:
+            response = self._answer_exercise(
+                exercise, run_id, correct=exercise.id != incorrect.id
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+
+        # An unfinished run is temporary session state: starting the lesson
+        # again replaces it instead of restoring half a lesson.
+        restarted = self.client.post("/api/v1/lessons/L01/start").json()
+        self.assertNotEqual(restarted["run_id"], run_id)
+        self.assertEqual(restarted["answered_exercise_ids"], [])
+        self.assertEqual(restarted["review_queue"], [])
+
+        # A run whose corrections are finished is preserved so the completion
+        # request can still be sent after an app restart.
+        reviewed_run_id = uuid.uuid4().hex
+        for exercise in exercises:
+            response = self._answer_exercise(
+                exercise, reviewed_run_id, correct=exercise.id != incorrect.id
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        review = self._review_exercise(incorrect, reviewed_run_id)
+        self.assertEqual(review.status_code, 200, review.text)
+        resumed = self.client.post("/api/v1/lessons/L01/start").json()
+        self.assertEqual(resumed["run_id"], reviewed_run_id)
+        self.assertTrue(resumed["needs_completion"])
+        self.assertEqual(resumed["review_queue"], [])
+        self.assertEqual(len(resumed["answered_exercise_ids"]), len(exercises))
+
     def test_review_is_required_resumable_and_does_not_change_first_attempt_score(self):
         exercises = self._exercises("L01")
         incorrect = next(item for item in exercises if item.exercise_type != "matchWords")
@@ -494,11 +616,12 @@ class TestNewProgression(unittest.TestCase):
             )
             self.assertEqual(response.status_code, 200, response.text)
 
-        run_state = self.client.post("/api/v1/lessons/L01/start").json()
-        self.assertEqual(run_state["run_id"], run_id)
-        self.assertEqual(run_state["review_queue"], [incorrect.id])
-        self.assertFalse(run_state["original_results"][incorrect.id])
-        self.assertIn(incorrect.id, run_state["answered_exercise_ids"])
+        # The pending correction stays readable through the review queue, so
+        # the app can show the review again after a reconnect.
+        queue_state = self.client.get(
+            f"/api/v1/lessons/L01/runs/{run_id}/review-queue"
+        ).json()
+        self.assertEqual(queue_state["review_queue"], [incorrect.id])
 
         blocked = self.client.post(
             "/api/v1/lessons/L01/attempts", json={"run_id": run_id}
@@ -506,17 +629,10 @@ class TestNewProgression(unittest.TestCase):
         self.assertEqual(blocked.status_code, 409)
         self.assertEqual(blocked.json()["detail"]["review_queue"], [incorrect.id])
 
-        wrong_option = next(
-            option["id"]
-            for option in incorrect.options
-            if option["id"] != incorrect.answer_id
-        )
         wrong_review_payload = {
             "run_id": run_id,
-            "submission_id": uuid.uuid4().hex,
-            "exercise_id": incorrect.id,
+            **self._selection_payload(incorrect, correct=False),
             "phase": "review",
-            "selected_option_id": wrong_option,
         }
         wrong_review = self.client.post(
             f"/api/v1/lessons/L01/answer", json=wrong_review_payload
@@ -543,7 +659,9 @@ class TestNewProgression(unittest.TestCase):
         )
         self.assertEqual(result_response.status_code, 200, result_response.text)
         result = result_response.json()
-        self.assertEqual(result["correct_answers"], len(exercises) - 1)
+        # The corrected exercise counts as mastered, but the recorded first
+        # attempt stays wrong.
+        self.assertEqual(result["correct_answers"], len(exercises))
         self.assertEqual(result["mistakes_corrected"], 1)
         self.assertEqual(result["mastered_exercises"], len(exercises))
         self.assertFalse(result["results"][incorrect.sequence - 1]["correct"])
@@ -565,13 +683,27 @@ class TestNewProgression(unittest.TestCase):
         )
         checkpoint_exercises = self._exercises(checkpoint_id)
         total = len(checkpoint_exercises)
-        # The largest score still below the pass threshold.
-        fail_correct = ceil(threshold * total) - 1
+        # A checkpoint fails when the learner leaves matching mistakes
+        # uncorrected. Matching exercises are corrected while the lesson
+        # runs, so they are the only mistakes that survive the review.
+        match_exercises = [
+            exercise
+            for exercise in checkpoint_exercises
+            if exercise.exercise_type == "matchWords"
+        ]
+        self.assertTrue(match_exercises)
+        failing = set(exercise.id for exercise in match_exercises)
+        fail_correct = total - len(failing)
         self.assertLess(fail_correct / total, threshold)
-        fail_earned = _source_xp(checkpoint_id, checkpoint_exercises[:fail_correct])
+        fail_earned = sum(
+            exercise["xp"]
+            for exercise in checkpoint["exercises"]
+            if exercise["id"] not in failing
+        )
 
         first, _, _ = self._complete_run(
-            checkpoint_id, correct_count=fail_correct
+            checkpoint_id,
+            correct_predicate=lambda exercise, index: exercise.id not in failing,
         )
         self.assertFalse(first["passed"])
         self.assertEqual(first["correct_answers"], fail_correct)

@@ -1,0 +1,201 @@
+{
+  "frames": [
+    {
+      "filename": "traveler_attack_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 100
+    },
+    {
+      "filename": "traveler_attack_01",
+      "frame": {
+        "x": 196,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 90
+    },
+    {
+      "filename": "traveler_attack_02",
+      "frame": {
+        "x": 392,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 100
+    },
+    {
+      "filename": "traveler_attack_03",
+      "frame": {
+        "x": 588,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 70
+    },
+    {
+      "filename": "traveler_attack_04",
+      "frame": {
+        "x": 784,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 80
+    },
+    {
+      "filename": "traveler_attack_05",
+      "frame": {
+        "x": 980,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 100
+    },
+    {
+      "filename": "traveler_attack_06",
+      "frame": {
+        "x": 1176,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 110
+    },
+    {
+      "filename": "traveler_attack_07",
+      "frame": {
+        "x": 1372,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 196,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 196,
+        "h": 238
+      },
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "image": "traveler_attack.png",
+    "size": {
+      "w": 1568,
+      "h": 238
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "attack",
+        "from": 0,
+        "to": 7,
+        "direction": "forward"
+      }
+    ],
+    "impactFrame": 4,
+    "anchor": {
+      "x": 0.5,
+      "y": 1.0
+    }
+  }
+}

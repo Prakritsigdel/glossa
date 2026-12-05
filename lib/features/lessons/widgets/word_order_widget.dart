@@ -18,10 +18,18 @@ class WordOrderContent extends ConsumerStatefulWidget {
   final Exercise exercise;
   final VoidCallback onComplete;
 
+  /// True while the learner corrects an earlier mistake.
+  final bool review;
+
+  /// Called once for every backend-accepted outcome of this exercise.
+  final Future<void> Function(bool)? onOutcome;
+
   const WordOrderContent({
     super.key,
     required this.exercise,
     required this.onComplete,
+    this.review = false,
+    this.onOutcome,
   });
 
   @override
@@ -31,6 +39,7 @@ class WordOrderContent extends ConsumerStatefulWidget {
 class _WordOrderState extends ConsumerState<WordOrderContent> {
   final List<String> _orderedTileIds = [];
   final Set<String> _selectedIdSet = {};
+  String? _submissionId;
   bool _submitted = false;
   bool _isChecking = false;
   bool? _isCorrect;
@@ -48,6 +57,9 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
     setState(() {
       _selectedIdSet.add(tileId);
       _orderedTileIds.add(tileId);
+      // A new sentence is a new submission; the old id stays reserved for
+      // the answer it was already used for.
+      _submissionId = null;
     });
   }
 
@@ -56,6 +68,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
     setState(() {
       _selectedIdSet.remove(tileId);
       _orderedTileIds.remove(tileId);
+      _submissionId = null;
     });
   }
 
@@ -63,6 +76,7 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
     setState(() {
       _orderedTileIds.clear();
       _selectedIdSet.clear();
+      _submissionId = null;
       _submitted = false;
       _isCorrect = null;
     });
@@ -71,15 +85,27 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
   Future<void> _submit() async {
     if (_orderedTileIds.isEmpty || _isChecking) return;
     setState(() => _isChecking = true);
+    _submissionId ??= DateTime.now().microsecondsSinceEpoch.toString();
 
     bool correct;
     try {
-      correct = await ref
+      final result = await ref
           .read(gameStateProvider.notifier)
-          .checkAnswer(
+          .submitExerciseAnswer(
             exercise.id,
+            submissionId: _submissionId,
+            review: widget.review,
             selectedTileIds: List.from(_orderedTileIds),
           );
+      correct = result['correct'] == true;
+      if (!mounted) return;
+      setState(() {
+        _submitted = true;
+        _isCorrect = correct;
+      });
+      // The combat beat runs before the lesson advances, so a fast tap can
+      // never skip the animation or queue a second attack.
+      await widget.onOutcome?.call(correct);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -90,18 +116,13 @@ class _WordOrderState extends ConsumerState<WordOrderContent> {
       if (mounted) setState(() => _isChecking = false);
     }
 
-    if (!mounted) return;
-    setState(() {
-      _submitted = true;
-      _isCorrect = correct;
-    });
-
     if (!correct) {
       Future.delayed(const Duration(milliseconds: 900), () {
         if (!mounted) return;
         setState(() {
           _orderedTileIds.clear();
           _selectedIdSet.clear();
+          _submissionId = null;
           _submitted = false;
           _isCorrect = null;
         });
