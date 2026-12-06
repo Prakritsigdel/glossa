@@ -4,15 +4,8 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field
 
 
 class Credentials(BaseModel):
-    email: EmailStr
+    email: EmailStr = Field(max_length=254)
     password: str = Field(min_length=8, max_length=128)
-
-    @field_validator("email")
-    @classmethod
-    def email_must_end_in_com(cls, value: EmailStr) -> EmailStr:
-        if not str(value).lower().endswith(".com"):
-            raise ValueError("Email address must end in .com")
-        return value
 
 
 class Registration(Credentials):
