@@ -65,7 +65,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: Spacing.md),
                     Text(
-                      'Short lessons built on real recordings of native speakers.',
+                      "Short, interactive lessons that bring Nepal's languages closer to home.",
                       style: GlossaTypography.bodyMediumOnDark,
                     ),
                     const SizedBox(height: Spacing.xxl),
@@ -96,23 +96,37 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: Spacing.md),
                           Expanded(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: const [
-                                _WaveformBar(height: 8),
-                                _WaveformBar(height: 20),
-                                _WaveformBar(height: 34),
-                                _WaveformBar(height: 50),
-                                _WaveformBar(height: 30),
-                                _WaveformBar(height: 44),
-                                _WaveformBar(height: 16),
-                                _WaveformBar(height: 38),
-                                _WaveformBar(height: 50),
-                                _WaveformBar(height: 26),
-                                _WaveformBar(height: 10),
-                                _WaveformBar(height: 22),
-                              ],
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                const barCount = 12;
+                                // Keep original proportions on standard widths;
+                                // compress only on very small screens to avoid overflow.
+                                final slot = (constraints.maxWidth / barCount)
+                                    .clamp(4.0, 20.0);
+                                final barWidth = (slot * 0.34).clamp(3.0, 5.0);
+                                return Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    for (final h in const <double>[
+                                      8,
+                                      20,
+                                      34,
+                                      50,
+                                      30,
+                                      44,
+                                      16,
+                                      38,
+                                      50,
+                                      26,
+                                      10,
+                                      22,
+                                    ])
+                                      _WaveformBar(height: h, width: barWidth),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                           const SizedBox(width: Spacing.md),
@@ -151,14 +165,15 @@ class WelcomeScreen extends StatelessWidget {
 }
 
 class _WaveformBar extends StatelessWidget {
-  const _WaveformBar({required this.height});
+  const _WaveformBar({required this.height, this.width = 5});
 
   final double height;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 5,
+      width: width,
       height: height,
       decoration: BoxDecoration(
         color: GlossaColors.redAction,

@@ -65,8 +65,12 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
       labels.add('Mistakes corrected: ${gs.lastMistakesCorrected}');
     }
     if (gs.lastTotalQuestions > 0) {
+      // The backend treats a corrected review answer as mastered; the label
+      // says so explicitly instead of implying first-attempt accuracy.
+      final mastered =
+          'Mastered: ${gs.lastMasteredExercises}/${gs.lastTotalQuestions}';
       labels.add(
-        'Mastered: ${gs.lastMasteredExercises}/${gs.lastTotalQuestions}',
+        gs.lastMistakesCorrected > 0 ? '$mastered (includes corrections)' : mastered,
       );
     }
     return labels;

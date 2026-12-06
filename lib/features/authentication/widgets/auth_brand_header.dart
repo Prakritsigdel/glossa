@@ -49,7 +49,7 @@ class AuthBrandHeader extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Short lessons built on real recordings of native speakers.',
+          "Short, interactive lessons that bring Nepal's languages closer to home.",
           style: GlossaTypography.bodySmall.copyWith(
             color: GlossaColors.white,
             height: 1.25,
@@ -89,34 +89,41 @@ class AuthBrandHeader extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Short values (6) render as dots; taller ones as bars.
-                    for (final h in const <double>[
-                      6,
-                      22,
-                      30,
-                      24,
-                      6,
-                      26,
-                      32,
-                      22,
-                      6,
-                      28,
-                      6,
-                      20,
-                    ])
-                      Container(
-                        width: 6,
-                        height: h,
-                        decoration: BoxDecoration(
-                          color: GlossaColors.redAction,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const barCount = 12;
+                    final slot = (constraints.maxWidth / barCount).clamp(4.0, 20.0);
+                    final barWidth = (slot * 0.34).clamp(3.0, 6.0);
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // Short values (6) render as dots; taller ones as bars.
+                        for (final h in const <double>[
+                          6,
+                          22,
+                          30,
+                          24,
+                          6,
+                          26,
+                          32,
+                          22,
+                          6,
+                          28,
+                          6,
+                          20,
+                        ])
+                          Container(
+                            width: barWidth,
+                            height: h,
+                            decoration: BoxDecoration(
+                              color: GlossaColors.redAction,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
               const SizedBox(width: 16),

@@ -1,7 +1,6 @@
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import logging
-import os
 
 # The two supported content environments.
 #
@@ -18,11 +17,6 @@ DEFAULT_CONTENT_ENVIRONMENT = "production"
 
 _DEFAULT_JWT_SECRET = "dev-only-change-this-secret"
 _MIN_JWT_SECRET_LENGTH = 32
-
-# Env var names that populate the jwt_secret field. Strict production
-# validation only applies when one of these is explicitly set, so tests
-# and local development that rely on the default secret keep working.
-_JWT_SECRET_ENV_VARS = ("JWT_SECRET", "GLOSSA_JWT_SECRET")
 
 
 class Settings(BaseSettings):
@@ -47,27 +41,14 @@ class Settings(BaseSettings):
     def _validate_jwt_secret(self) -> "Settings":
         """Reject missing, default, or weak JWT secrets in production.
 
-        Strict validation only applies when JWT_SECRET is explicitly
-        provided via environment variable. When unset, the default
-        development secret is allowed with a warning so local development
-        and existing test sessions are not invalidated.
+        Production startup must never silently use a predictable secret.
+        Explicitly provided secrets are validated in production, and the
+        default development secret is rejected unless the active content
+        environment is non-production.
         """
         env = (self.content_environment or "").strip().lower()
         secret = self.jwt_secret or ""
 
-        explicitly_provided = any(
-            var in os.environ for var in _JWT_SECRET_ENV_VARS
-        )
-
-        if not explicitly_provided:
-            if secret == _DEFAULT_JWT_SECRET:
-                logging.getLogger("glossa.config").warning(
-                    "Using default development JWT_SECRET. "
-                    "Set GLOSSA_JWT_SECRET for production."
-                )
-            return self
-
-        # Explicitly provided: enforce production-grade requirements.
         if env == "production":
             if not secret:
                 raise ValueError(

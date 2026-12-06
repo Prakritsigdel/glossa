@@ -7,11 +7,11 @@ class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
-    @field_validator("email")
+    @field_validator("email", mode="before")
     @classmethod
-    def email_must_end_in_com(cls, value: EmailStr) -> EmailStr:
-        if not str(value).lower().endswith(".com"):
-            raise ValueError("Email address must end in .com")
+    def normalize_email_whitespace(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
         return value
 
 
