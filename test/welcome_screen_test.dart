@@ -58,9 +58,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SplashScreen), findsNothing);
+        expect(find.byType(SplashScreen), findsNothing);
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(find.text('Hear the\nlanguage of\nhome.'), findsOneWidget);
-    expect(find.text('Master English\u2192Newari.'), findsNothing);
+    expect(
+      find.text(
+        "Short, interactive lessons that bring Nepal's languages closer to home.",
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Short lessons built on real recordings of native speakers.'),
+      findsNothing,
+    );
     expect(find.byType(GlossaAppIcon), findsOneWidget);
     expect(find.text('भार'), findsOneWidget);
 

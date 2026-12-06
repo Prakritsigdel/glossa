@@ -221,7 +221,7 @@ class _CharacterSelectionScreenState
                               style: GlossaTypography.headlineSmall,
                             ),
                             Text(
-                              'Gear is granted at Lv 3, 5 and 10.',
+                              'Class grows at Lv 3, 5 and 7. Hero look changes at Lv 3, 5 and 10.',
                               style: GlossaTypography.bodySmall,
                             ),
                           ],

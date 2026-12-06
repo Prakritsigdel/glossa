@@ -156,7 +156,7 @@ class _LanguageSelectionScreenState
                       ),
                       const SizedBox(height: Spacing.sm),
                       Text(
-                        'Which tongue echoes in your home? Begin your language adventure.',
+                        'English-to-Newari is the currently available course. More languages are planned for future updates.',
                         style: GlossaTypography.bodyMedium.copyWith(
                           color: GlossaColors.textSubtle,
                         ),

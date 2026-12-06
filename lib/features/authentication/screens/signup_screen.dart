@@ -5,6 +5,7 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
+import 'package:glossa_app/core/validation/email_validator.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/tab_control.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
@@ -41,15 +42,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     return 3;
   }
 
-  String? _validateEmail(String? value) {
-    final email = value?.trim() ?? '';
-    if (email.isEmpty ||
-        !email.contains('@') ||
-        !email.toLowerCase().endsWith('.com')) {
-      return 'Enter an email address ending in .com';
-    }
-    return null;
-  }
+  String? _validateEmail(String? value) => EmailValidator.validate(value);
 
   String get _codeStrengthLabel {
     switch (_codeStrength) {
@@ -289,26 +282,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             }
                           }
                         : null,
-                  ),
-                  const SizedBox(height: Spacing.lg),
-                  Center(child: Text('or', style: GlossaTypography.bodyMedium)),
-                  const SizedBox(height: Spacing.lg),
-                  GlossaButton(
-                    label: 'Link with Google',
-                    loadingLabel: 'Connecting to Google...',
-                    style: GlossaButtonStyle.secondary,
-                    onPressed: () async {
-                      await Future.delayed(const Duration(milliseconds: 600));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Google login will be available with Firebase integration.',
-                            ),
-                          ),
-                        );
-                      }
-                    },
                   ),
                   const SizedBox(height: Spacing.xl),
                   Center(

@@ -1,375 +1,262 @@
 # Glossa
 
-Glossa is a Flutter based language learning app backed by a FastAPI API and PostgreSQL database. The backend validates accounts, lesson answers, and lesson completion rewards.
+Glossa is a gamified multilingual language-learning platform focused initially on languages spoken in Nepal. The first fully implemented course is **English → Newari**. Additional courses are planned but are not currently available.
+
+The system combines:
+
+- A Flutter/Dart mobile frontend.
+- Riverpod for application state.
+- GoRouter for navigation.
+- A FastAPI/Python REST API.
+- PostgreSQL persistence through SQLAlchemy models and Alembic migrations.
+- Curriculum-driven lessons, checkpoints, review, XP, hero progression and leaderboard data.
+- RPG combat presentation built around the approved sprite-sheet animation engine.
+
+## Current scope
+
+Implemented and verified:
+
+- Account registration, login, logout and JWT-protected API access.
+- English → Newari as the only selectable playable course.
+- 5 units, 25 lessons and 175 exercises.
+- 70 curriculum vocabulary words.
+- 322 maximum first-completion curriculum XP.
+- 5 checkpoint lessons with an 80% pass threshold.
+- Matching, fill-in-the-blank, translation and dialogue exercises.
+- Mistake review with the existing reward policy.
+- Backend-authoritative XP, levels, hero stats, hero class and unlock state.
+- Town map, lesson runner, combat, results, level-up, hero upgrade, profile, vocabulary inventory and leaderboard screens.
+- Approved victory celebrations and female Speaker static fallback.
+- Input validation, idempotent attempt submission and account isolation.
+- Login throttling, JWT production validation and local development/production separation.
+
+Not implemented:
+
+- Additional Nepal language courses.
+- Audio, voice, pronunciation or speech recording.
+- Offline lesson play.
+- Email ownership verification, password recovery or Google authentication.
+- Family/party membership or challenges.
+- Commercial production deployment hardening.
+
+## Architecture
+
+```text
+Flutter mobile app
+  -> Riverpod state notifier
+  -> BackendApi repository
+  -> FastAPI REST API under /api/v1
+  -> SQLAlchemy models
+  -> PostgreSQL
+```
+
+Key project areas:
+
+- `lib/features/authentication`
+- `lib/features/character`
+- `lib/features/onboarding`
+- `lib/features/lessons`
+- `lib/features/progression`
+- `lib/features/town`
+- `lib/features/profile`
+- `lib/features/leaderboard`
+- `lib/core/animation`
+- `lib/core/motion`
+- `lib/shared/providers`
+- `lib/shared/repositories`
+- `backend/app`
+- `backend/migrations`
+- `backend/tests`
+
+Important source files:
+
+- `lib/main.dart`
+- `lib/app/router/app_router.dart`
+- `lib/shared/providers/game_state_provider.dart`
+- `lib/shared/repositories/backend_api.dart`
+- `lib/features/lessons/widgets/battle_combat.dart`
+- `lib/features/lessons/widgets/combat_animation_registry.dart`
+- `lib/features/lessons/widgets/victory_asset_registry.dart`
+- `backend/app/main.py`
+- `backend/app/curriculum_blueprint.py`
+- `backend/app/progression.py`
+- `backend/app/security.py`
+- `backend/app/rate_limit.py`
 
 ## Requirements
 
-- Flutter SDK for the platform you want to run
-- Docker Engine and the Docker Compose plugin
-- Git
+- Flutter SDK stable channel.
+- Android SDK and Platform-Tools.
+- JDK 17 for Android builds.
+- Docker Engine and Compose plugin.
+- Git.
+- Python 3.12 for backend scripts outside Docker.
 
-## Get started
+## Development installation
 
-Clone the repository and enter the project directory:
+The approved development workflow uses the isolated development Compose project on port `18002`.
 
-```sh
-git clone <repository-url>
-cd glossa
-```
-
-Start the API and database from the project root:
-
-```sh
-docker compose up --build
-```
-
-Leave this terminal running. On first startup, Compose builds the API image, waits for PostgreSQL, applies database migrations, inserts the starter lesson content, and starts the API. The database is stored in a Docker volume named `glossa_pgdata` and remains available after containers stop.
-
-In a second terminal, install Flutter packages and run the app:
-
-```sh
-flutter pub get
-flutter run
-```
-
-The API endpoints are available at `http://localhost:8000`; interactive API documentation is at `http://localhost:8000/docs`. Check that the API is ready at `http://localhost:8000/health`, which should return `{"status":"ok"}`.
-
-To stop the backend, press **Ctrl+C** in the Compose terminal. To start it again without rebuilding, use `docker compose up`.
-
-## Choose the API address
-
-The app's default API address depends on the Flutter target:
-
-| Flutter target | Default API address |
-| --- | --- |
-| Linux, macOS, or Windows desktop | `http://127.0.0.1:8000` |
-| Android emulator | `http://10.0.2.2:8000` |
-
-For a physical phone, the phone and development computer must be on the same local network. Find the computer's local IP address (on Linux, run `hostname -I`), then launch Flutter with that address:
-
-```sh
-flutter run --dart-define=API_BASE_URL=http://192.168.1.23:8000
-```
-
-Replace `192.168.1.23` with the computer's actual Wi-Fi IP. Verify connectivity by opening `http://192.168.1.23:8000/health` in the phone's browser. If it cannot connect, check that the phone and computer share a network and that the computer's firewall allows incoming connections on port `8000`.
-
-When launching from an IDE, pass the same value as a Dart define in the Flutter run configuration:
-
-```text
-API_BASE_URL=http://192.168.1.23:8000
-```
-
-For a deployed backend, set `API_BASE_URL` to its reachable API origin. Production deployments should use HTTPS.
-
-## Lesson content and database
-
-Starter lessons and exercises are defined in `backend/seed.py`. Each lesson and exercise has a stable ID; exercise options and matching pairs are stored as JSON. The seed script inserts records that are missing, but it does not overwrite existing records with the same ID. To update existing lesson content in a fresh or existing database, update the seed behavior/data as needed; to change table structure, create a database migration under `backend/migrations/versions/`.
-
-You can inspect or edit the running PostgreSQL database with a GUI such as DBeaver or pgAdmin:
-
-- Host: `localhost`
-- Port: `5432`
-- Database: `glossa`
-- Username: `glossa`
-- Password: `glossa`
-
-The local credentials are for development only. Add a lesson before its exercises because each exercise references a lesson ID. If editing content through a database GUI, also update `backend/seed.py` so the change can be recreated from the repository.
-
-To open the database in the terminal instead, run this from the project root:
-
-```sh
-docker compose exec db psql -U glossa -d glossa
-```
-
-Inside `psql`, `\dt` lists tables and `\q` exits.
-
-## Accounts and data
-
-Accounts use an email address and a password of at least eight characters. Access tokens are stored with the platform secure-storage plugin. The Family leaderboard currently includes all users because the app does not yet have family or group membership.
-
-To remove the local database and all its saved account/progress data, run:
-
-```sh
-docker compose down -v
-```
-
-This permanently deletes the local PostgreSQL volume. Do not use this command if you need to keep the data.
-
----
-
-## Windows 11 Development Setup
-
-This section covers everything needed to develop and run Glossa on Windows 11 with a USB-connected Android phone.
-
-### Prerequisites overview
-
-| Tool | Required | Notes |
-|---|---|---|
-| Docker Desktop | Yes | Provides Docker Engine + Compose |
-| WSL 2 | Yes | Docker Desktop installs and uses it |
-| Flutter SDK | Yes | 3.x, stable channel |
-| Android SDK + Platform-Tools | Yes | Bundled with Android Studio |
-| ADB | Yes | Included in Platform-Tools |
-| Git | Yes | |
-| Java / JDK 17 | Yes | For Android builds |
-
-### 1. Install Docker Desktop
-
-Download Docker Desktop from <https://www.docker.com/products/docker-desktop/> and run the installer. It installs the Docker Engine, Docker Compose plugin, and the WSL 2 backend automatically.
-
-After installation, launch **Docker Desktop** from the Start menu and wait until the status bar shows the engine is running. Verify in a terminal:
+Start Docker Desktop first. Then run:
 
 ```powershell
-docker --version
-docker compose version
-docker info
+docker compose -f docker-compose.dev.yml up --build -d
+curl.exe http://localhost:18002/health
 ```
 
-> Docker Desktop installs its CLI to `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. If `docker` is not found after installation, open a **new** terminal window (the installer updates `PATH` for new sessions only).
+Expected health response is JSON with:
 
-#### BuildKit and DNS on first run
-
-On first launch, Docker Desktop's BuildKit worker inside WSL 2 may fail to resolve `production.cloudfront.docker.com`. The included launch script works around this by pre-pulling base images through the Windows network stack before invoking `docker buildx build`.
-
-If you see DNS errors during a manual `docker compose up --build`, run:
-
-```powershell
-docker pull python:3.12-slim
-docker pull postgres:16-alpine
-docker compose up --build -d
+```json
+{"status":"ok","content_environment":"development","provisional_content":true}
 ```
 
-The Docker daemon is also configured with explicit DNS servers (`8.8.8.8`, `1.1.1.1`) via `%APPDATA%\Docker\daemon.json`.
+The development content environment explicitly exposes provisional curriculum content for testing. It does not make the curriculum linguistically verified.
 
-### 2. WSL 2 requirements
+### Physical Android device with ADB reverse
 
-Docker Desktop requires WSL 2. Run the following to verify:
-
-```powershell
-wsl --status
-wsl --list --verbose
-```
-
-You should see a `docker-desktop` distribution with version 2. If WSL 2 is not installed, follow the Microsoft guide at <https://learn.microsoft.com/en-us/windows/wsl/install>.
-
-Virtualization must be enabled in BIOS/UEFI. Check with:
-
-```powershell
-(Get-WmiObject Win32_ComputerSystem).HypervisorPresent
-```
-
-### 3. Flutter setup
-
-Install Flutter following <https://docs.flutter.dev/get-started/install/windows>. The SDK should be placed somewhere without spaces in the path, e.g. `C:\Users\<you>\develop\flutter`.
-
-Add `flutter\bin` to your user `PATH` environment variable. Verify:
-
-```powershell
-flutter --version
-flutter doctor -v
-```
-
-Accept any Android SDK licenses that `flutter doctor` reports:
-
-```powershell
-flutter doctor --android-licenses
-```
-
-### 4. Android SDK and ADB
-
-Android SDK Platform-Tools (which includes `adb`) are installed with Android Studio. Add the Platform-Tools directory to `PATH`:
-
-```
-C:\Users\<you>\AppData\Local\Android\Sdk\platform-tools
-```
-
-Verify:
-
-```powershell
-adb version
-```
-
-### 5. USB debugging on the Samsung Galaxy S25 Ultra
-
-1. On the phone, go to **Settings → About phone → Software information** and tap **Build number** seven times to enable Developer Options.
-2. Go to **Settings → Developer Options** and enable **USB debugging**.
-3. Connect the phone via USB. When prompted on the phone screen, tap **Allow** to authorize the computer.
-4. Confirm the connection:
+Connect the phone with USB debugging enabled and run:
 
 ```powershell
 adb devices
+adb reverse tcp:18002 tcp:18002
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:18002
 ```
 
-Expected output includes `R5CY21AYF2H  device` (or your device serial).
-
-### 6. One-command startup
-
-After Docker Desktop is running and the phone is connected, start the entire stack with:
+Alternative host-IP configuration:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\start_glossa.ps1
+flutter run --dart-define=API_BASE_URL=http://192.168.x.x:18002
 ```
 
-Or, if you have already set execution policy to allow local scripts:
+Replace `192.168.x.x` with the computer's LAN IP. The phone must be able to reach that IP.
+
+### Swagger documentation
+
+After the development backend starts:
+
+```text
+http://localhost:18002/docs
+```
+
+### Stop development stack
 
 ```powershell
-.\scripts\start_glossa.ps1
+docker compose -f docker-compose.dev.yml stop
 ```
 
-The script:
+Do not run `down -v` unless you intend to delete the disposable development database volume.
 
-1. Finds Docker Desktop and adds it to `PATH` if needed.
-2. Starts Docker Desktop automatically if the Engine is not running.
-3. Pre-pulls base images to avoid BuildKit DNS issues.
-4. Builds the API image with `docker buildx build`.
-5. Starts both containers with `docker compose up`.
-6. Waits up to 60 seconds for `http://localhost:8000/health` to return `{"status":"ok"}`.
-7. Detects the connected Android device.
-8. Configures ADB reverse port forwarding (`tcp:8000 → tcp:8000`) so the phone's `localhost:8000` reaches the API on your laptop.
-9. Runs `flutter pub get` if packages need updating.
-10. Launches the Flutter app on the phone with `API_BASE_URL=http://127.0.0.1:8000`.
+## Production compose configuration
 
-Available parameters:
+The main Compose file is intended for a controlled deployment configuration.
+
+Generate a strong JWT secret, for example:
 
 ```powershell
-.\scripts\start_glossa.ps1 -SkipFlutter          # backend only
-.\scripts\start_glossa.ps1 -Device R5CY21AYF2H   # explicit device serial
-.\scripts\start_glossa.ps1 -WifiIp 192.168.0.14  # use Wi-Fi instead of ADB reverse
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-### 7. ADB reverse port forwarding (USB development)
-
-ADB reverse makes the phone's `localhost:8000` point to your laptop's port `8000`. This avoids Wi-Fi IP configuration and firewall rules.
+Never commit the generated secret. Start the production Compose stack with the secret available to Compose:
 
 ```powershell
-adb reverse tcp:8000 tcp:8000
-adb reverse --list   # confirm
+$env:JWT_SECRET = "<generated-secret>"
+docker compose up --build -d
 ```
 
-ADB reverse is session-scoped. It is re-established each time you run `start_glossa.ps1`. If you reconnect the USB cable mid-session, run the two commands above again.
+Rules:
 
-Verify from the phone:
+- Production startup rejects a missing, empty, default or weak JWT secret.
+- `CORS_ORIGINS` must be restricted to trusted origins in production.
+- Public deployment must use HTTPS/TLS.
+- In-memory login rate limiting is process-local. Distributed deployments require shared rate-limiting infrastructure.
+- Docker Compose startup mounts the curriculum and dialogue JSON required by seeding.
+- Production publication safeguards remain active. The provisional curriculum is not published for production play.
+
+## Testing
+
+Use these commands from the project root unless noted.
+
+Flutter analysis and tests:
 
 ```powershell
-adb shell "curl -s http://127.0.0.1:8000/health"
-# expected: {"status":"ok"}
+flutter analyze --no-pub
+flutter test --no-pub
 ```
 
-### 8. Wi-Fi networking fallback
-
-If ADB reverse is unavailable (wireless debugging, incompatible Android version), use the laptop's Wi-Fi IP instead.
-
-Find the IP:
+Backend SQLite and default tests:
 
 ```powershell
-ipconfig
-# or
-Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -eq "Wi-Fi" }
+cd backend
+py -m pytest tests -q
 ```
 
-Launch with the detected IP:
+PostgreSQL concurrency tests require an isolated disposable database. Do not use the development database for destructive testing.
 
 ```powershell
-flutter run --dart-define=API_BASE_URL=http://192.168.0.14:8000
+$env:GLOSSA_TEST_POSTGRES_URL = "postgresql+psycopg://<user>:<password>@localhost:<port>/<disposable-db>"
+cd backend
+py -m pytest tests/test_stage6_postgres_concurrency.py -q
 ```
 
-Verify the phone can reach the API by opening `http://192.168.0.14:8000/health` in the phone's browser.
+Full learner journey integration tests also require an isolated API and database environment. They are intentionally skipped unless the corresponding environment variables are set.
 
-If the phone cannot connect, Windows Defender Firewall may be blocking port 8000. Create a targeted inbound rule (private networks only):
+### Latest verified results
 
-```powershell
-# Run as Administrator
-New-NetFirewallRule -DisplayName "Glossa Dev API" -Direction Inbound `
-  -Action Allow -Protocol TCP -LocalPort 8000 `
-  -Profile Private -Description "Allow Glossa Flutter app on LAN"
-```
+During the final academic polish verification pass:
 
-### 9. API health check
+- `flutter analyze --no-pub`: no issues.
+- `flutter test --no-pub`: 442/442 passed.
+- `flutter test --no-pub test/final_academic_polish_test.dart`: 7/7 passed.
+- `py -m pytest tests -q` with `GLOSSA_TEST_POSTGRES_URL` pointed at a
+  disposable PostgreSQL database: 128 passed, 4 skipped, 17 subtests passed.
+- `py -m pytest tests/test_stage6_postgres_concurrency.py -q` is included in
+  that PostgreSQL-enabled run and adds its concurrency subtests.
+- `flutter test --no-pub test/stage4_victory_celebrations_test.dart
+  test/lesson_battle_animation_test.dart`: 39/39 passed in the earlier focused
+  verification set and remains part of the full run.
 
-```powershell
-Invoke-RestMethod http://localhost:8000/health
-# expected: status: ok
+The four backend skips are environment-gated development API/journey tests and
+were intentionally skipped because no isolated development API URL was set for
+that run.
 
-# Or in a browser:
-# http://localhost:8000/health
-# http://localhost:8000/docs   ← interactive Swagger UI
-```
+## Known limitations
 
-### 10. Database access
+- Only English → Newari is implemented.
+- The curriculum is structurally complete but provisional and has not received qualified native-speaker linguistic verification.
+- There are no audio, pronunciation or voice lessons.
+- Offline lesson play is not implemented.
+- Email ownership verification is not implemented.
+- Password recovery and Google authentication are not implemented.
+- Leaderboard filters are weekly and all-time. There is no family or party membership system.
+- Female Speaker uses the accepted static victory fallback.
+- iOS physical-device testing has not been verified.
+- Measured mobile performance profiling is not claimed.
+- Public production deployment hardening remains incomplete.
+- Later hero classes require additional replay XP under the current curriculum.
 
-Inspect the running database:
+## Future roadmap
 
-```powershell
-docker compose exec db psql -U glossa -d glossa
-```
+Planned Nepal language courses may include:
 
-Inside psql:
-- `\dt` — list tables
-- `SELECT id, title FROM lessons;` — verify seed data
-- `\q` — exit
+- Maithili.
+- Tharu.
+- Tamang.
+- Additional languages after qualified curriculum and linguistic review.
 
-Or connect with DBeaver / pgAdmin using host `localhost`, port `5432`, database `glossa`, username `glossa`, password `glossa`.
+Other possible future work:
 
-### 11. Diagnostics
+- Native-speaker audio and pronunciation.
+- Account management and password recovery.
+- Email verification.
+- Offline practice and review caching.
+- Reminders and study schedules.
+- Expanded family or group leaderboard functionality.
+- Cloud production deployment.
 
-Run the full environment check at any time:
+These are planned features, not current functionality.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\check_glossa.ps1
-```
+## Academic scope note
 
-This prints `PASS`, `FAIL`, or `WARN` for every component and suggests fixes for each failure.
+The original project proposal or marking rubric was not available in this repository, so no claim is made here about the exact original requirement list. The implementation was narrowed to a demonstrable, technically verifiable MVP because of academic development constraints.
 
-### 12. Backend lifecycle
-
-| Goal | Command |
-|---|---|
-| Start (first time, builds image) | `docker compose up --build -d` |
-| Start (after image exists) | `docker compose up -d` |
-| Stop (preserves database) | `docker compose down` |
-| View logs | `docker compose logs -f` |
-| **Delete database** (irreversible) | `docker compose down -v` |
-| Rebuild image only | `docker buildx build --builder desktop-linux --load -t glossa_app-api ./backend` |
-
-> **Never** run `docker compose down -v` during normal development. It deletes the `glossa_pgdata` volume and all user accounts, progress, and lesson attempts permanently.
-
-### 13. Troubleshooting
-
-**Docker not found in a new terminal**
-The installer updates PATH for new sessions. Close and reopen the terminal, or run:
-```powershell
-$env:PATH += ";$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
-```
-
-**`docker compose up --build` fails with DNS error (production.cloudfront.docker.com)**
-Pre-pull the base images manually, then retry:
-```powershell
-docker pull python:3.12-slim
-docker pull postgres:16-alpine
-docker compose up -d
-```
-
-**API container exits immediately**
-Check logs:
-```powershell
-docker logs glossa_app-api-1
-```
-Common causes: PostgreSQL not yet healthy (wait and retry), missing migration, Python dependency error.
-
-**Phone not detected by ADB**
-- Check USB cable (use the cable that came with the phone).
-- Check USB mode: pull down the notification shade and set USB mode to **File Transfer (MTP)** or **Charging** — not "No data transfer".
-- Revoke and re-grant USB debugging authorization: Developer Options → Revoke USB debugging authorizations, then reconnect.
-- Reinstall ADB drivers via Device Manager or Samsung USB Driver.
-
-**ADB reverse fails**
-The phone must be authorized and in `device` state (not `unauthorized`). Check with `adb devices`. If the phone shows `unauthorized`, unplug and replug the USB cable and accept the prompt on the phone.
-
-**Flutter build fails: license not accepted**
-```powershell
-flutter doctor --android-licenses
-```
-Type `y` to accept each license.
-
-**`flutter pub get` reports incompatible constraints**
-The `pubspec.yaml` pins versions. Run `flutter pub outdated` to review; upgrade only when you are ready to test.
+No linguistic validation, user evaluation or educational-effectiveness study is claimed.

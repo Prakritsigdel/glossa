@@ -137,7 +137,7 @@ void main() {
         expect(find.text('Choose your language'), findsOneWidget);
         expect(
           find.text(
-            'Which tongue echoes in your home? Begin your language adventure.',
+            'English-to-Newari is the currently available course. More languages are planned for future updates.',
           ),
           findsOneWidget,
         );

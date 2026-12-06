@@ -6,7 +6,7 @@ import uuid
 from contextlib import asynccontextmanager
 from copy import deepcopy
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, func, or_, delete
@@ -56,6 +56,7 @@ from app.progression import (
     lesson_passed,
 )
 from app.security import create_token, hash_password, verify_password
+from app.rate_limit import login_rate_limiter
 
 logger = logging.getLogger("glossa.api")
 
@@ -399,11 +400,49 @@ def register(payload: Registration, db: Session = Depends(db_session)):
     return auth_output(user, db)
 
 
+def _login_rate_limit_keys(email: str, request: Request) -> list[tuple[str, str]]:
+    """Return rate-limit keys using only trusted request information.
+
+    The normalized account identifier guards a single account. The direct
+    client IP guards against straightforward bypass through repeated
+    identifier variation. Forwarded headers are deliberately not trusted.
+    """
+    client_host = request.client.host if request.client and request.client.host else "unknown"
+    return [
+        ("email", f"email:{email.lower()}"),
+        ("ip", f"ip:{client_host}"),
+    ]
+
+
 @app.post("/api/v1/auth/login", response_model=AuthOut)
-def login(payload: Credentials, db: Session = Depends(db_session)):
+def login(payload: Credentials, request: Request, db: Session = Depends(db_session)):
+    rate_limit_keys = _login_rate_limit_keys(payload.email, request)
+    acquired: list[tuple[str, str, float | None]] = []
+    for kind, key in rate_limit_keys:
+        allowed, retry_after, token = login_rate_limiter.acquire(key)
+        if not allowed:
+            for _, release_key, release_token in acquired:
+                login_rate_limiter.release(release_key, release_token)
+            raise HTTPException(
+                status_code=429,
+                detail="Too many login attempts. Please try again shortly.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        acquired.append((kind, key, token))
+
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not verify_password(payload.password, user.password_hash):
+        # Failed attempt: keep acquired slots as recorded failures.
         raise HTTPException(status_code=401, detail="Email or password is incorrect")
+
+    # Successful login: clear the account key so a real user is not penalized by
+    # earlier typos. Keep the IP failure history so one successful login cannot
+    # erase failures from guessing other accounts on the same client IP.
+    for kind, key, token in acquired:
+        if kind == "email":
+            login_rate_limiter.reset(key)
+        else:
+            login_rate_limiter.release(key, token)
     return auth_output(user, db)
 
 

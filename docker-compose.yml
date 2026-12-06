@@ -20,12 +20,14 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://glossa:glossa@db:5432/glossa
-      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-before-deployment}
-      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      JWT_SECRET: ${JWT_SECRET:?Set a 32+ character JWT_SECRET before starting the production compose stack.}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
     ports:
       - "8000:8000"
     volumes:
       - ./newari_vocabulary.xlsx:/newari_vocabulary.xlsx:ro
+      - ./newari_lessons_content.json:/newari_lessons_content.json:ro
+      - ./glossa_dialogue_exercises.json:/glossa_dialogue_exercises.json:ro
     depends_on:
       db:
         condition: service_healthy
