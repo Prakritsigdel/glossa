@@ -4,15 +4,8 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field
 
 
 class Credentials(BaseModel):
-    email: EmailStr
+    email: EmailStr = Field(max_length=254)
     password: str = Field(min_length=8, max_length=128)
-
-    @field_validator("email", mode="before")
-    @classmethod
-    def normalize_email_whitespace(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip().lower()
-        return value
 
 
 class Registration(Credentials):
