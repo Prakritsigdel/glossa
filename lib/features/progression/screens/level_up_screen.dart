@@ -7,8 +7,11 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
+import 'package:glossa_app/core/motion/glossa_motion.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
 import 'package:glossa_app/features/lessons/widgets/lesson_enemy.dart';
+import 'package:glossa_app/features/progression/widgets/celebration_widgets.dart';
+import 'package:glossa_app/features/progression/widgets/result_milestones.dart';
 import 'package:glossa_app/shared/models/course_models.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
@@ -89,6 +92,10 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
     final xpProgress = user.xpToNextLevel <= 0
         ? 0.0
         : (user.xpInLevel / user.xpToNextLevel).clamp(0.0, 1.0);
+    final milestoneLabels = lessonMilestones(
+      gs,
+      isCheckpoint: lesson?.isCheckpoint ?? false,
+    );
 
     return PopScope(
       canPop: false,
@@ -137,9 +144,14 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                         ),
                       ),
                       const SizedBox(height: Spacing.lg),
+                      if (gs.lastLevelUp) ...[
+                        LevelUpBanner(newLevel: user.level),
+                        const SizedBox(height: Spacing.md),
+                      ],
                       _BattleCompleteCard(
                         heroIndex: user.heroIndex,
                         heroLevel: user.level,
+                        heroClassName: user.heroClassName,
                         enemy: enemy,
                         enemyDefeated: gs.lastPassed,
                       ),
@@ -150,6 +162,8 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                             child: _MetricCard(
                               title: 'XP earned',
                               value: '+${gs.lastEarnedXp}',
+                              animatedValue: gs.lastEarnedXp,
+                              valuePrefix: '+',
                               detail: 'of ${gs.lastXpMax} max',
                             ),
                           ),
@@ -175,6 +189,10 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                       if (_detailChips(gs, lesson).isNotEmpty) ...[
                         const SizedBox(height: Spacing.sm),
                         _DetailChips(labels: _detailChips(gs, lesson)),
+                      ],
+                      if (milestoneLabels.isNotEmpty) ...[
+                        const SizedBox(height: Spacing.sm),
+                        MilestoneBadges(labels: milestoneLabels),
                       ],
                       const SizedBox(height: Spacing.lg),
                       _XpProgressCard(
@@ -211,12 +229,14 @@ class _BattleCompleteCard extends StatelessWidget {
   const _BattleCompleteCard({
     required this.heroIndex,
     required this.heroLevel,
+    required this.heroClassName,
     required this.enemy,
     required this.enemyDefeated,
   });
 
   final int heroIndex;
   final int heroLevel;
+  final String heroClassName;
   final LessonEnemy? enemy;
   final bool enemyDefeated;
 
@@ -260,14 +280,21 @@ class _BattleCompleteCard extends StatelessWidget {
                 Positioned(
                   left: 28,
                   bottom: 34,
-                  child: HeroAvatar(
-                    heroIndex: heroIndex,
-                    level: heroLevel,
-                    size: heroSize,
-                    showBorder: false,
-                    backgroundColor: Colors.transparent,
-                    animateIdle: true,
-                  ),
+                  child: enemyDefeated
+                      ? VictoryHeroArt(
+                          heroIndex: heroIndex,
+                          heroLevel: heroLevel,
+                          heroClassName: heroClassName,
+                          size: heroSize,
+                        )
+                      : HeroAvatar(
+                          heroIndex: heroIndex,
+                          level: heroLevel,
+                          size: heroSize,
+                          showBorder: false,
+                          backgroundColor: Colors.transparent,
+                          animateIdle: true,
+                        ),
                 ),
                 if (enemy != null)
                   Positioned(
@@ -444,11 +471,15 @@ class _MetricCard extends StatelessWidget {
     required this.title,
     required this.value,
     required this.detail,
+    this.animatedValue,
+    this.valuePrefix = '',
   });
 
   final String title;
   final String value;
   final String detail;
+  final int? animatedValue;
+  final String valuePrefix;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -466,13 +497,22 @@ class _MetricCard extends StatelessWidget {
         Text(title, maxLines: 1, style: GlossaTypography.labelSmall),
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            style: GlossaTypography.headlineLarge.copyWith(
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
+          child: animatedValue == null
+              ? Text(
+                  value,
+                  style: GlossaTypography.headlineLarge.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
+                )
+              : AnimatedCountingText(
+                  value: animatedValue!,
+                  prefix: valuePrefix,
+                  style: GlossaTypography.headlineLarge.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
         ),
         Text(
           detail,
@@ -607,10 +647,18 @@ class _XpProgressCard extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) => Align(
                   alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: constraints.maxWidth * progress,
-                    height: constraints.maxHeight,
-                    child: const ColoredBox(color: GlossaColors.redAction),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: progress),
+                    duration: GlossaMotion.duration(
+                      context,
+                      GlossaMotion.xpFill,
+                    ),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedProgress, _) => SizedBox(
+                      width: constraints.maxWidth * animatedProgress,
+                      height: constraints.maxHeight,
+                      child: const ColoredBox(color: GlossaColors.redAction),
+                    ),
                   ),
                 ),
               ),

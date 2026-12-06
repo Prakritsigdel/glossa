@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,19 +7,30 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
+import 'package:glossa_app/core/motion/glossa_motion.dart';
+import 'package:glossa_app/core/motion/motion_widgets.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
 import 'package:glossa_app/shared/providers/game_state_provider.dart';
 
-class HeroUpgradeScreen extends ConsumerWidget {
+class HeroUpgradeScreen extends ConsumerStatefulWidget {
   const HeroUpgradeScreen({super.key});
 
-  Future<void> _continue(WidgetRef ref, BuildContext context) async {
+  @override
+  ConsumerState<HeroUpgradeScreen> createState() => _HeroUpgradeScreenState();
+}
+
+class _HeroUpgradeScreenState extends ConsumerState<HeroUpgradeScreen> {
+  bool _navigating = false;
+
+  Future<void> _continue() async {
+    if (_navigating || !mounted) return;
+    setState(() => _navigating = true);
     ref.read(gameStateProvider.notifier).resetLesson();
-    context.go(AppRoutes.townLoading);
+    if (mounted) context.go(AppRoutes.townLoading);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
     final user = gs.user;
     final oldLevel = gs.lastOldLevel;
@@ -39,6 +52,9 @@ class HeroUpgradeScreen extends ConsumerWidget {
       body: SafeArea(
         child: Stack(
           children: [
+            const Positioned.fill(
+              child: Center(child: CelebrationParticles(size: 260)),
+            ),
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -107,7 +123,7 @@ class HeroUpgradeScreen extends ConsumerWidget {
                     const SizedBox(height: Spacing.md),
                     _ActionButton(
                       label: 'Equip and continue',
-                      onTap: () => _continue(ref, context),
+                      onTap: () => unawaited(_continue()),
                     ),
                     const SizedBox(height: Spacing.sm),
                     TextButton(
@@ -160,7 +176,19 @@ class _HeroTransformation extends StatelessWidget {
   final String newTitle;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) {
+    final reduced = GlossaMotion.shouldReduceMotion(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: reduced ? 1 : .94, end: 1),
+      duration: GlossaMotion.duration(context, GlossaMotion.celebration),
+      curve: Curves.easeOutCubic,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child!),
+      child: _transformation,
+    );
+  }
+
+  Widget get _transformation => SizedBox(
     height: 246,
     child: Stack(
       alignment: Alignment.center,
