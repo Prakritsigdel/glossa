@@ -5,7 +5,6 @@ import 'package:glossa_app/app/router/app_router.dart';
 import 'package:glossa_app/app/theme/glossa_colors.dart';
 import 'package:glossa_app/app/theme/glossa_typography.dart';
 import 'package:glossa_app/core/constants/spacing.dart';
-import 'package:glossa_app/core/validation/email_validator.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
 import 'package:glossa_app/core/widgets/tab_control.dart';
 import 'package:glossa_app/core/widgets/hero_avatar.dart';
@@ -42,7 +41,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     return 3;
   }
 
-  String? _validateEmail(String? value) => EmailValidator.validate(value);
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty) return 'Enter your email address';
+    if (!email.contains('@')) return 'Missing @';
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email)) {
+      return 'Domain looks incomplete';
+    }
+    return null;
+  }
 
   String get _codeStrengthLabel {
     switch (_codeStrength) {
@@ -267,7 +274,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                   .read(gameStateProvider.notifier)
                                   .signUp(
                                     name: _nameController.text.trim(),
-                                    email: _emailController.text.trim(),
+                                    email: _emailController.text
+                                        .trim()
+                                        .toLowerCase(),
                                     password: _codeController.text,
                                   );
                               if (context.mounted) {
@@ -282,6 +291,26 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             }
                           }
                         : null,
+                  ),
+                  const SizedBox(height: Spacing.lg),
+                  Center(child: Text('or', style: GlossaTypography.bodyMedium)),
+                  const SizedBox(height: Spacing.lg),
+                  GlossaButton(
+                    label: 'Link with Google',
+                    loadingLabel: 'Connecting to Google...',
+                    style: GlossaButtonStyle.secondary,
+                    onPressed: () async {
+                      await Future.delayed(const Duration(milliseconds: 600));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Google login will be available with Firebase integration.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
                   ),
                   const SizedBox(height: Spacing.xl),
                   Center(
