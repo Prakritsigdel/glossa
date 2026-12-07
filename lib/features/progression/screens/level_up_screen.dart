@@ -30,6 +30,14 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
     setState(() => _navigating = true);
     final router = GoRouter.of(context);
     final notifier = ref.read(gameStateProvider.notifier);
+    if (gs.lastDefeated && gs.activeLessonId != null) {
+      final lessonId = gs.activeLessonId!;
+      notifier.resetLesson();
+      await notifier.startLesson(lessonId);
+      if (!mounted) return;
+      router.go(AppRoutes.battleLoading);
+      return;
+    }
     if (gs.lastPassed &&
         gs.lastLevelUp &&
         heroSpriteAsset(gs.user.heroIndex, gs.lastOldLevel) !=
@@ -45,6 +53,13 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
       notifier.resetLesson();
       if (mounted) router.go(AppRoutes.townLoading);
     }
+  }
+
+  Future<void> _returnToTown() async {
+    if (_navigating) return;
+    setState(() => _navigating = true);
+    ref.read(gameStateProvider.notifier).resetLesson();
+    if (mounted) context.go(AppRoutes.townLoading);
   }
 
   /// Compact chips that keep the checkpoint, replay and mistake details of
@@ -129,7 +144,9 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        gs.lastPassed ? 'Lesson complete!' : 'Try again!',
+                        gs.lastDefeated
+                            ? 'Battle Defeated'
+                            : (gs.lastPassed ? 'Lesson complete!' : 'Try again!'),
                         textAlign: TextAlign.center,
                         style: GlossaTypography.displaySmall.copyWith(
                           color: GlossaColors.creamPale,
@@ -157,7 +174,8 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                         heroLevel: user.level,
                         heroClassName: user.heroClassName,
                         enemy: enemy,
-                        enemyDefeated: gs.lastPassed,
+                        enemyDefeated: gs.lastPassed && !gs.lastDefeated,
+                        heroDefeated: gs.lastDefeated,
                       ),
                       const SizedBox(height: Spacing.lg),
                       Row(
@@ -165,19 +183,20 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                           Expanded(
                             child: _MetricCard(
                               title: 'XP earned',
-                              value: '+${gs.lastEarnedXp}',
-                              animatedValue: gs.lastEarnedXp,
+                              value: gs.lastDefeated ? '+0' : '+${gs.lastEarnedXp}',
+                              animatedValue: gs.lastDefeated ? 0 : gs.lastEarnedXp,
                               valuePrefix: '+',
-                              detail: 'of ${gs.lastXpMax} max',
+                              detail: gs.lastDefeated ? 'no rewards on defeat' : 'of ${gs.lastXpMax} max',
                             ),
                           ),
                           const SizedBox(width: Spacing.sm),
                           Expanded(
                             child: _MetricCard(
-                              title: 'Correct',
-                              value:
-                                  '${gs.lastCorrectAnswers} / ${gs.lastTotalQuestions}',
-                              detail: '$accuracy% accuracy',
+                              title: gs.lastDefeated ? 'Lives' : 'Correct',
+                              value: gs.lastDefeated
+                                  ? '${gs.livesRemaining} / ${gs.maxLives}'
+                                  : '${gs.lastCorrectAnswers} / ${gs.lastTotalQuestions}',
+                              detail: gs.lastDefeated ? 'lives remaining' : '$accuracy% accuracy',
                             ),
                           ),
                           const SizedBox(width: Spacing.sm),
@@ -190,6 +209,22 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                           ),
                         ],
                       ),
+                      if (gs.lastDefeated) ...[
+                        const SizedBox(height: Spacing.sm),
+                        Container(
+                          padding: const EdgeInsets.all(Spacing.md),
+                          decoration: BoxDecoration(
+                            color: GlossaColors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(Spacing.cardRadius),
+                            border: Border.all(color: GlossaColors.creamPale.withValues(alpha: 0.35), width: 1.5),
+                          ),
+                          child: Text(
+                            'You lost all 3 lives. Mistakes this run: ${gs.answers.values.where((a) => a['correct'] == false).length}. Correct answers before defeat: ${gs.correctAnswersInLesson}.',
+                            textAlign: TextAlign.center,
+                            style: GlossaTypography.bodyMedium.copyWith(color: GlossaColors.creamPale),
+                          ),
+                        ),
+                      ],
                       if (_detailChips(gs, lesson).isNotEmpty) ...[
                         const SizedBox(height: Spacing.sm),
                         _DetailChips(labels: _detailChips(gs, lesson)),
@@ -212,11 +247,24 @@ class _LevelUpScreenState extends ConsumerState<LevelUpScreen> {
                       const SizedBox(height: Spacing.lg),
                       _NewWordsCard(words: gs.lastNewVocabulary),
                       const SizedBox(height: Spacing.xl),
-                      _ContinueButton(
-                        label: gs.lastPassed ? 'Continue' : 'Retry Lesson',
-                        loading: _navigating,
-                        onTap: _navigating ? null : () => _continue(gs),
-                      ),
+                      if (gs.lastDefeated) ...[
+                        _ContinueButton(
+                          label: 'Retry Lesson',
+                          loading: _navigating,
+                          onTap: _navigating ? null : () => _continue(gs),
+                        ),
+                        const SizedBox(height: Spacing.sm),
+                        _ContinueButton(
+                          label: 'Return to Town',
+                          loading: false,
+                          onTap: _navigating ? null : () => _returnToTown(),
+                        ),
+                      ] else
+                        _ContinueButton(
+                          label: gs.lastPassed ? 'Continue' : 'Retry Lesson',
+                          loading: _navigating,
+                          onTap: _navigating ? null : () => _continue(gs),
+                        ),
                     ],
                   ),
                 ),
@@ -236,6 +284,7 @@ class _BattleCompleteCard extends StatelessWidget {
     required this.heroClassName,
     required this.enemy,
     required this.enemyDefeated,
+    this.heroDefeated = false,
   });
 
   final int heroIndex;
@@ -243,6 +292,7 @@ class _BattleCompleteCard extends StatelessWidget {
   final String heroClassName;
   final LessonEnemy? enemy;
   final bool enemyDefeated;
+  final bool heroDefeated;
 
   @override
   Widget build(BuildContext context) => AspectRatio(
@@ -340,9 +390,11 @@ class _BattleCompleteCard extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        enemyDefeated
-                            ? '${enemy?.name ?? 'Enemy'} defeated'
-                            : 'Battle complete',
+                        heroDefeated
+                            ? 'Battle Defeated'
+                            : (enemyDefeated
+                                ? '${enemy?.name ?? 'Enemy'} defeated'
+                                : 'Battle complete'),
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

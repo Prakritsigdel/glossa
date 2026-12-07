@@ -212,9 +212,14 @@ class TestNewProgression(unittest.TestCase):
             json={"run_id": run_id, "phase": "review", **payload},
         )
 
+    def _start_run(self, lesson_id):
+        response = self.client.post(f"/api/v1/lessons/{lesson_id}/start")
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["run_id"]
+
     def _complete_run(self, lesson_id, correct_count=None, correct_predicate=None):
         exercises = self._exercises(lesson_id)
-        run_id = uuid.uuid4().hex
+        run_id = self._start_run(lesson_id)
         final_feedback = {}
 
         def is_correct(exercise, index):
@@ -300,9 +305,11 @@ class TestNewProgression(unittest.TestCase):
         lesson_source = LESSONS_BY_ID[lesson_id]
         exercises = self._exercises(lesson_id)
         self.assertEqual(len(exercises), lesson_source["exercise_count"])
-        wrong_count = 3
+        # Strict health: 3 wrong answers defeats the run, so use 2 wrong answers
+        # to exercise the "mistakes + review + completion" path while surviving.
+        wrong_count = 2
         wrong_feedback = {}
-        run_id = uuid.uuid4().hex
+        run_id = self._start_run(lesson_id)
         for index, exercise in enumerate(exercises):
             response = self._answer_exercise(
                 exercise, run_id, correct=index >= wrong_count
@@ -441,7 +448,7 @@ class TestNewProgression(unittest.TestCase):
         pairs = exercise.correct_answer_config["pairs"]
         dev_ids = list(pairs)
         english_ids = list(pairs.values())
-        run_id = uuid.uuid4().hex
+        run_id = self._start_run(match_lesson["id"])
 
         def submit(pair, submission_id):
             return self.client.post(
@@ -513,7 +520,7 @@ class TestNewProgression(unittest.TestCase):
             for option in exercise.options
             if option["id"] != exercise.answer_id
         )
-        run_id = uuid.uuid4().hex
+        run_id = self._start_run("L01")
         submission_id = uuid.uuid4().hex
         payload = {
             "run_id": run_id,
@@ -542,7 +549,7 @@ class TestNewProgression(unittest.TestCase):
         dialogue = next(
             item for item in exercises if item.exercise_type == "dialogueComplete"
         )
-        run_id = uuid.uuid4().hex
+        run_id = self._start_run("L01")
         path = f"/api/v1/lessons/{translate.lesson_id}/answer"
 
         tile_payload = self._selection_payload(translate, correct=False)
@@ -576,7 +583,7 @@ class TestNewProgression(unittest.TestCase):
         incorrect = next(
             item for item in exercises if item.exercise_type != "matchWords"
         )
-        run_id = uuid.uuid4().hex
+        run_id = self._start_run("L01")
         for exercise in exercises:
             response = self._answer_exercise(
                 exercise, run_id, correct=exercise.id != incorrect.id
@@ -592,7 +599,7 @@ class TestNewProgression(unittest.TestCase):
 
         # A run whose corrections are finished is preserved so the completion
         # request can still be sent after an app restart.
-        reviewed_run_id = uuid.uuid4().hex
+        reviewed_run_id = self._start_run("L01")
         for exercise in exercises:
             response = self._answer_exercise(
                 exercise, reviewed_run_id, correct=exercise.id != incorrect.id
@@ -609,7 +616,7 @@ class TestNewProgression(unittest.TestCase):
     def test_review_is_required_resumable_and_does_not_change_first_attempt_score(self):
         exercises = self._exercises("L01")
         incorrect = next(item for item in exercises if item.exercise_type != "matchWords")
-        run_id = uuid.uuid4().hex
+        run_id = self._start_run("L01")
         for exercise in exercises:
             response = self._answer_exercise(
                 exercise, run_id, correct=exercise.id != incorrect.id

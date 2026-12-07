@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import logging
+import math
 import uuid
 from contextlib import asynccontextmanager
 from copy import deepcopy
@@ -37,6 +38,7 @@ from app.models import (
     LessonCompletion,
     LessonProgress,
     LessonRun,
+    LessonRunBattleEvent,
     Unit,
     User,
 )
@@ -785,6 +787,138 @@ def get_exercises(
     return exercises
 
 
+BATTLE_MAX_LIVES = 3
+
+
+def _exercise_pair_count(exercise: Exercise) -> int:
+    if exercise.exercise_type != "matchWords":
+        return 1
+    pairs = (exercise.correct_answer_config or {}).get("pairs") or exercise.pairs or {}
+    return max(1, len(pairs))
+
+
+def _damage_structure_for_exercises(exercises: list[Exercise]) -> dict[str, dict[str, int]]:
+    """Return deterministic integer per-exercise and per-pair damage units.
+
+    Each exercise gets an equal share of total enemy HP. Matching exercises
+    split that share equally across required correct pairs.
+    """
+    count = max(1, len(exercises))
+    pair_counts = [count * _exercise_pair_count(ex) for ex in exercises]
+    hp_max = 1
+    for value in [count, *pair_counts]:
+        hp_max = math.lcm(hp_max, value)
+    structure: dict[str, dict[str, int]] = {}
+    for exercise in exercises:
+        pairs = _exercise_pair_count(exercise)
+        exercise_units = hp_max // count
+        pair_units = exercise_units // pairs
+        structure[exercise.id] = {
+            "exercise_units": exercise_units,
+            "pair_units": pair_units,
+            "pair_count": pairs,
+        }
+    # ensure exact sum == hp_max (integer arithmetic should guarantee)
+    total = sum(item["exercise_units"] for item in structure.values())
+    if total != hp_max and structure:
+        # adjust last exercise to keep exact total (should not happen)
+        last_id = exercises[-1].id
+        structure[last_id]["exercise_units"] += hp_max - total
+        pairs = structure[last_id]["pair_count"]
+        structure[last_id]["pair_units"] = structure[last_id]["exercise_units"] // pairs
+    return {"hp_max": hp_max, "exercises": structure}
+
+
+def _battle_state_out(run: LessonRun | None) -> dict | None:
+    if run is None or not run.strict_health or run.enemy_hp_max is None:
+        return None
+    return {
+        "max_lives": run.max_lives,
+        "lives_remaining": run.lives_remaining,
+        "enemy_hp_max": run.enemy_hp_max,
+        "enemy_hp_remaining": run.enemy_hp_remaining,
+        "is_defeated": run.is_defeated,
+        "battle_version": run.battle_version,
+        "strict_health": True,
+    }
+
+
+def _initialize_battle(run: LessonRun, exercises: list[Exercise]) -> None:
+    if run.strict_health and run.enemy_hp_max is not None and run.damage_units_by_exercise:
+        return
+    structure = _damage_structure_for_exercises(exercises)
+    run.strict_health = True
+    run.max_lives = BATTLE_MAX_LIVES
+    run.lives_remaining = BATTLE_MAX_LIVES
+    run.enemy_hp_max = structure["hp_max"]
+    run.enemy_hp_remaining = structure["hp_max"]
+    run.is_defeated = False
+    run.defeated_at = None
+    run.battle_version = 0
+    run.damage_units_by_exercise = structure
+
+
+def _battle_event_applied(db: Session, run_id: str, event_key: str) -> LessonRunBattleEvent | None:
+    return db.scalar(
+        select(LessonRunBattleEvent).where(
+            LessonRunBattleEvent.run_id == run_id,
+            LessonRunBattleEvent.event_key == event_key,
+        )
+    )
+
+
+def _record_battle_event(
+    db: Session,
+    *,
+    run: LessonRun,
+    event_key: str,
+    event_type: str,
+    life_delta: int,
+    hp_delta: int,
+    response_payload: dict,
+) -> LessonRunBattleEvent:
+    event = LessonRunBattleEvent(
+        run_id=run.run_id,
+        event_key=event_key,
+        event_type=event_type,
+        life_delta=life_delta,
+        hp_delta=hp_delta,
+        response_payload=response_payload,
+    )
+    db.add(event)
+    return event
+
+
+def _apply_battle_mutation(
+    run: LessonRun,
+    *,
+    life_loss: int = 0,
+    damage: int = 0,
+) -> dict[str, int | bool]:
+    if run.enemy_hp_max is None or run.enemy_hp_remaining is None:
+        return {"life_loss": 0, "damage": 0, "defeated": False}
+    applied_life_loss = 0
+    applied_damage = 0
+    if life_loss > 0 and not run.is_defeated:
+        applied_life_loss = min(life_loss, max(run.lives_remaining, 0))
+        run.lives_remaining = max(0, run.lives_remaining - applied_life_loss)
+        if run.lives_remaining <= 0:
+            run.lives_remaining = 0
+            run.is_defeated = True
+            run.defeated_at = run.defeated_at or datetime.now(timezone.utc)
+    if damage > 0 and not run.is_defeated:
+        # damage may still be applied for a correct answer accepted before defeat; defeated runs block new answers.
+        applied_damage = min(damage, max(run.enemy_hp_remaining, 0))
+        run.enemy_hp_remaining = max(0, run.enemy_hp_remaining - applied_damage)
+    if applied_life_loss or applied_damage or run.is_defeated:
+        run.battle_version = (run.battle_version or 0) + 1
+    return {
+        "life_loss": applied_life_loss,
+        "damage": applied_damage,
+        "defeated": run.is_defeated,
+    }
+
+
 def _review_state(submission: ExerciseSubmission) -> dict:
     value = (submission.result_payload or {}).get("_review_state", {})
     return value if isinstance(value, dict) else {}
@@ -843,6 +977,7 @@ def _lesson_run_state(
         and (submission := by_id.get(exercise.id)) is not None
         and submission.matched_pairs
     }
+    run = db.get(LessonRun, run_id)
     return LessonRunStateOut(
         run_id=run_id,
         answered_exercise_ids=answered_ids,
@@ -854,7 +989,9 @@ def _lesson_run_state(
             resumed
             and len(answered_ids) == len(exercises)
             and not review_queue
+            and not (run is not None and run.is_defeated)
         ),
+        battle=_battle_state_out(run),
     )
 
 
@@ -921,9 +1058,13 @@ def start_lesson_run(
     )
     active_run = None
     resumed = False
-    active_exercise_ids = {exercise.id for exercise in _active_lesson_exercises(lesson)}
+    active_exercises = _active_lesson_exercises(lesson)
+    active_exercise_ids = {exercise.id for exercise in active_exercises}
     for candidate in active_runs:
         if candidate.run_id in completed_runs:
+            continue
+        # Defeated strict-health runs are terminal history; never revive/delete them.
+        if candidate.strict_health and candidate.is_defeated:
             continue
         candidate_state = _lesson_run_state(
             db, lesson, candidate.run_id, user.id, resumed=True
@@ -950,7 +1091,14 @@ def start_lesson_run(
             user_id=user.id,
             lesson_id=lesson_id,
         )
+        _initialize_battle(active_run, active_exercises)
         db.add(active_run)
+        db.commit()
+        db.refresh(active_run)
+    else:
+        # Ensure strict-health runs have initialized battle state.
+        if active_run.strict_health and active_run.enemy_hp_max is None:
+            _initialize_battle(active_run, active_exercises)
         db.commit()
         db.refresh(active_run)
     run_id = active_run.run_id
@@ -980,6 +1128,9 @@ def abandon_lesson_run(
         )
     ) is not None:
         return {"abandoned": False, "completed": True}
+    # Defeated strict-health runs are terminal history and must not be deleted.
+    if run.strict_health and run.is_defeated:
+        return {"abandoned": False, "defeated": True}
     db.execute(
         delete(ExerciseSubmission).where(
             ExerciseSubmission.user_id == user.id,
@@ -1045,7 +1196,13 @@ def submit_attempt(
         raise HTTPException(status_code=404, detail="Lesson not found")
     if not _is_active_curriculum_lesson(db, lesson):
         raise HTTPException(status_code=403, detail="Lesson is not available")
-    _require_owned_run(db, user, lesson_id, payload.run_id)
+    run = db.scalar(
+        select(LessonRun).where(LessonRun.run_id == payload.run_id).with_for_update()
+    )
+    if run is None or run.user_id != user.id or run.lesson_id != lesson_id:
+        raise HTTPException(status_code=404, detail="Lesson run not found")
+    if run.strict_health and run.is_defeated:
+        raise HTTPException(status_code=409, detail="Lesson run has been defeated")
     status_value = lesson_statuses(db, user).get(lesson_id)
     if status_value == "locked":
         raise HTTPException(status_code=403, detail="Lesson is locked")
@@ -1328,21 +1485,21 @@ def check_answer(
     if answer.run_id != answer.run_id.strip():
         raise HTTPException(status_code=422, detail="Invalid run id")
 
-    run = db.get(LessonRun, answer.run_id)
-    if run is not None:
-        _require_owned_run(db, user, lesson_id, answer.run_id)
-    else:
-        run = LessonRun(
-            run_id=answer.run_id,
-            user_id=user.id,
-            lesson_id=lesson_id,
-        )
-        db.add(run)
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            _require_owned_run(db, user, lesson_id, answer.run_id)
+    run = db.scalar(
+        select(LessonRun).where(LessonRun.run_id == answer.run_id).with_for_update()
+    )
+    if run is None or run.user_id != user.id or run.lesson_id != lesson_id:
+        raise HTTPException(status_code=404, detail="Lesson run not found")
+
+    exercises = _active_lesson_exercises(lesson)
+    if run.enemy_hp_max is None:
+        # Legacy run (or pre-health run): initialize strict health only for new runs.
+        # Legacy runs remain completable under existing rules.
+        if run.strict_health:
+            _initialize_battle(run, exercises)
+    # New strict-health runs must have initialized state.
+    if run.strict_health and run.enemy_hp_max is None:
+        _initialize_battle(run, exercises)
 
     completed_run = db.scalar(
         select(Attempt.id).where(
@@ -1352,6 +1509,8 @@ def check_answer(
     )
     if completed_run is not None:
         raise HTTPException(status_code=409, detail="Lesson run is already complete")
+    if run.strict_health and not answer.submission_id:
+        raise HTTPException(status_code=422, detail="A submission id is required")
 
     existing = db.scalar(
         select(ExerciseSubmission)
@@ -1387,7 +1546,13 @@ def check_answer(
                     status_code=409,
                     detail="Submission id was already used for a different answer",
                 )
-            return previous["response"]
+            response = dict(previous["response"])
+            battle = _battle_state_out(run)
+            if battle is not None:
+                response["battle"] = battle
+            return response
+        if run.strict_health and run.is_defeated:
+            raise HTTPException(status_code=409, detail="Lesson run has been defeated")
         if answer.phase == "review":
             if answer.submission_id is None:
                 raise HTTPException(
@@ -1467,11 +1632,30 @@ def check_answer(
                     )
                 is_correct = answer.selected_option_id == exercise.answer_id
             review_attempts = int(review_state.get("attempts", 0)) + 1
+            was_corrected = bool(review_state.get("corrected", False))
             review_state = {
                 **review_state,
                 "attempts": review_attempts,
-                "corrected": is_correct,
+                "corrected": was_corrected or is_correct,
             }
+            battle_mutation = {"life_loss": 0, "damage": 0, "defeated": run.is_defeated}
+            if run.strict_health and not was_corrected:
+                event_key = f"review:{exercise.id}:{answer.submission_id}"
+                if _battle_event_applied(db, run.run_id, event_key) is None:
+                    damage = 0
+                    life_loss = 0
+                    if is_correct:
+                        structure = (run.damage_units_by_exercise or {}).get("exercises", {}).get(exercise.id, {})
+                        damage = int(structure.get("exercise_units", 0))
+                    else:
+                        life_loss = 1
+                    battle_mutation = _apply_battle_mutation(run, life_loss=life_loss, damage=damage)
+                    # record event after response is built (below)
+                    pending_battle_event = (event_key, "review_correct" if is_correct else "review_incorrect", battle_mutation)
+                else:
+                    pending_battle_event = None
+            else:
+                pending_battle_event = None
             response = {
                 "correct": is_correct,
                 "is_final": True,
@@ -1494,6 +1678,11 @@ def check_answer(
                 "missed_word_ids": existing.missed_word_ids or [],
                 "mistake_count": 0,
             }
+            battle = _battle_state_out(run)
+            if battle is not None:
+                response["battle"] = battle
+                response["life_lost"] = int(battle_mutation.get("life_loss", 0))
+                response["enemy_damage"] = int(battle_mutation.get("damage", 0))
             request_history[answer.submission_id] = {
                 "answer": request_answer,
                 "response": response,
@@ -1506,6 +1695,17 @@ def check_answer(
                 **(existing.result_payload or {}),
                 "_review_state": review_state,
             }
+            if pending_battle_event is not None:
+                event_key, event_type, mutation = pending_battle_event
+                _record_battle_event(
+                    db,
+                    run=run,
+                    event_key=event_key,
+                    event_type=event_type,
+                    life_delta=-int(mutation.get("life_loss", 0)),
+                    hp_delta=-int(mutation.get("damage", 0)),
+                    response_payload={"battle": _battle_state_out(run), "correct": is_correct, "phase": "review"},
+                )
             try:
                 db.commit()
             except IntegrityError:
@@ -1536,9 +1736,15 @@ def check_answer(
         if not answer.submission_id and (
             stored_answer.get("_answer") == selected or stored_answer == selected
         ):
-            return existing.result_payload
+            payload = dict(existing.result_payload or {})
+            battle = _battle_state_out(run)
+            if battle is not None:
+                payload["battle"] = battle
+            return payload
         if exercise.exercise_type != "matchWords":
             raise HTTPException(status_code=409, detail="This exercise was already answered")
+    if run.strict_health and run.is_defeated:
+        raise HTTPException(status_code=409, detail="Lesson run has been defeated")
     if exercise.exercise_type == "matchWords":
         if answer.selected_pairs is None or len(answer.selected_pairs) != 1:
             raise HTTPException(status_code=422, detail="Select exactly one pair")
@@ -1576,6 +1782,18 @@ def check_answer(
             )
         ))
         missed_ids = [item for item in missed_ids if item]
+        battle_mutation = {"life_loss": 0, "damage": 0, "defeated": run.is_defeated}
+        pending_battle_event = None
+        if run.strict_health:
+            event_key = f"match:{exercise.id}:{answer.submission_id}"
+            if _battle_event_applied(db, run.run_id, event_key) is None:
+                structure = (run.damage_units_by_exercise or {}).get("exercises", {}).get(exercise.id, {})
+                if is_correct:
+                    battle_mutation = _apply_battle_mutation(run, damage=int(structure.get("pair_units", 0)))
+                    pending_battle_event = (event_key, "match_correct_pair", battle_mutation)
+                else:
+                    battle_mutation = _apply_battle_mutation(run, life_loss=1)
+                    pending_battle_event = (event_key, "match_incorrect_pair", battle_mutation)
         response = {
             "correct": finalized and mistake_count == 0,
             "pair_correct": is_correct,
@@ -1586,6 +1804,11 @@ def check_answer(
             "missed_word_ids": missed_ids,
             "mistake_count": mistake_count,
         }
+        battle = _battle_state_out(run)
+        if battle is not None:
+            response["battle"] = battle
+            response["life_lost"] = int(battle_mutation.get("life_loss", 0))
+            response["enemy_damage"] = int(battle_mutation.get("damage", 0))
     elif exercise.exercise_type == "dialogueComplete":
         submitted = answer.selected_dialogue_answers or {}
         correct_answers = (exercise.correct_answer_config or {}).get("dialogue_answers", {})
@@ -1603,6 +1826,18 @@ def check_answer(
             line["blank"]["target_word_id"] for line in lines
             if line.get("blank") and submitted.get(line["blank"]["id"]) != correct_answers.get(line["blank"]["id"])
         ))
+        battle_mutation = {"life_loss": 0, "damage": 0, "defeated": run.is_defeated}
+        pending_battle_event = None
+        if run.strict_health:
+            event_key = f"answer:{exercise.id}:{answer.submission_id}"
+            if _battle_event_applied(db, run.run_id, event_key) is None:
+                structure = (run.damage_units_by_exercise or {}).get("exercises", {}).get(exercise.id, {})
+                if is_correct:
+                    battle_mutation = _apply_battle_mutation(run, damage=int(structure.get("exercise_units", 0)))
+                    pending_battle_event = (event_key, "correct_answer", battle_mutation)
+                else:
+                    battle_mutation = _apply_battle_mutation(run, life_loss=1)
+                    pending_battle_event = (event_key, "incorrect_answer", battle_mutation)
         response = {
             "correct": is_correct,
             "pair_correct": None,
@@ -1614,6 +1849,11 @@ def check_answer(
             "missed_word_ids": missed_ids,
             "mistake_count": 0,
         }
+        battle = _battle_state_out(run)
+        if battle is not None:
+            response["battle"] = battle
+            response["life_lost"] = int(battle_mutation.get("life_loss", 0))
+            response["enemy_damage"] = int(battle_mutation.get("damage", 0))
         matched_pairs = {}
         finalized = True
     elif exercise.exercise_type in ("translate", "wordOrder"):
@@ -1640,6 +1880,18 @@ def check_answer(
         is_correct = answer.selected_tile_ids in [correct_sequence, *alternative_sequences]
         target_word_id = (exercise.content_data or {}).get("target_word_id")
         missed_ids = [] if is_correct or not target_word_id else [target_word_id]
+        battle_mutation = {"life_loss": 0, "damage": 0, "defeated": run.is_defeated}
+        pending_battle_event = None
+        if run.strict_health:
+            event_key = f"answer:{exercise.id}:{answer.submission_id}"
+            if _battle_event_applied(db, run.run_id, event_key) is None:
+                structure = (run.damage_units_by_exercise or {}).get("exercises", {}).get(exercise.id, {})
+                if is_correct:
+                    battle_mutation = _apply_battle_mutation(run, damage=int(structure.get("exercise_units", 0)))
+                    pending_battle_event = (event_key, "correct_answer", battle_mutation)
+                else:
+                    battle_mutation = _apply_battle_mutation(run, life_loss=1)
+                    pending_battle_event = (event_key, "incorrect_answer", battle_mutation)
         response = {
             "correct": is_correct,
             "pair_correct": None,
@@ -1651,6 +1903,11 @@ def check_answer(
             "missed_word_ids": missed_ids,
             "mistake_count": 0,
         }
+        battle = _battle_state_out(run)
+        if battle is not None:
+            response["battle"] = battle
+            response["life_lost"] = int(battle_mutation.get("life_loss", 0))
+            response["enemy_damage"] = int(battle_mutation.get("damage", 0))
         matched_pairs = {}
         finalized = True
     else:
@@ -1662,6 +1919,18 @@ def check_answer(
         is_correct = answer.selected_option_id == exercise.answer_id
         target_word_id = (exercise.content_data or {}).get("target_word_id")
         missed_ids = [] if is_correct or not target_word_id else [target_word_id]
+        battle_mutation = {"life_loss": 0, "damage": 0, "defeated": run.is_defeated}
+        pending_battle_event = None
+        if run.strict_health:
+            event_key = f"answer:{exercise.id}:{answer.submission_id}"
+            if _battle_event_applied(db, run.run_id, event_key) is None:
+                structure = (run.damage_units_by_exercise or {}).get("exercises", {}).get(exercise.id, {})
+                if is_correct:
+                    battle_mutation = _apply_battle_mutation(run, damage=int(structure.get("exercise_units", 0)))
+                    pending_battle_event = (event_key, "correct_answer", battle_mutation)
+                else:
+                    battle_mutation = _apply_battle_mutation(run, life_loss=1)
+                    pending_battle_event = (event_key, "incorrect_answer", battle_mutation)
         response = {
             "correct": is_correct,
             "pair_correct": None,
@@ -1673,6 +1942,11 @@ def check_answer(
             "missed_word_ids": missed_ids,
             "mistake_count": 0,
         }
+        battle = _battle_state_out(run)
+        if battle is not None:
+            response["battle"] = battle
+            response["life_lost"] = int(battle_mutation.get("life_loss", 0))
+            response["enemy_damage"] = int(battle_mutation.get("damage", 0))
         matched_pairs = {}
         finalized = True
 
@@ -1700,6 +1974,17 @@ def check_answer(
     existing.correct = response["correct"] if finalized else None
     existing.is_final = finalized
     existing.result_payload = response
+    if pending_battle_event is not None:
+        event_key, event_type, mutation = pending_battle_event
+        _record_battle_event(
+            db,
+            run=run,
+            event_key=event_key,
+            event_type=event_type,
+            life_delta=-int(mutation.get("life_loss", 0)),
+            hp_delta=-int(mutation.get("damage", 0)),
+            response_payload={"battle": _battle_state_out(run), "correct": response.get("correct"), "phase": "original"},
+        )
     try:
         db.commit()
     except IntegrityError:

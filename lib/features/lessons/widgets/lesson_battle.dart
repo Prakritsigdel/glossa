@@ -32,6 +32,10 @@ class LessonBattleHud extends StatelessWidget {
     this.rematch = false,
     this.battlefield,
     this.statusLabel,
+    this.maxLives = 3,
+    this.livesRemaining = 3,
+    this.enemyHpMax,
+    this.enemyHpRemaining,
   });
 
   final int heroIndex;
@@ -58,6 +62,11 @@ class LessonBattleHud extends StatelessWidget {
   /// character portraits are *not* drawn, so a character is never rendered
   /// twice at the same time.
   final Widget? battlefield;
+
+  final int maxLives;
+  final int livesRemaining;
+  final int? enemyHpMax;
+  final int? enemyHpRemaining;
 
   Widget _progressSegments() => Row(
     children: [
@@ -257,28 +266,34 @@ class LessonBattleHud extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Positioned(
+              ],
+                Positioned(
                   left: 12,
-                  top: 48,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.favorite,
-                        size: 18,
-                        color: GlossaColors.redAction,
-                      ),
-                      SizedBox(width: 3),
-                      Icon(
-                        Icons.favorite,
-                        size: 18,
-                        color: GlossaColors.redAction,
-                      ),
-                      SizedBox(width: 3),
-                      Icon(Icons.favorite, size: 18, color: Color(0xFFB9C5D4)),
-                    ],
+                  top: rematch ? 48 : (statusLabel != null ? 40 : 10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: GlossaColors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: GlossaColors.blueNavy, width: 1.5),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < maxLives; i++) ...[
+                          if (i > 0) const SizedBox(width: 3),
+                          Icon(
+                            i < livesRemaining ? Icons.favorite : Icons.favorite_border,
+                            size: 18,
+                            color: i < livesRemaining
+                                ? GlossaColors.redAction
+                                : const Color(0xFFB9C5D4),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-              ],
               // The VS badge sits below the combat layer so a spell, a
               // slash or a flying enemy can never be hidden behind it.
               Positioned(

@@ -7,6 +7,13 @@ class Credentials(BaseModel):
     email: EmailStr = Field(max_length=254)
     password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
 
 class Registration(Credentials):
     name: str = Field(min_length=1, max_length=80)
@@ -201,6 +208,16 @@ class LessonAttemptIn(BaseModel):
     )
 
 
+class BattleStateOut(BaseModel):
+    max_lives: int = 3
+    lives_remaining: int = 3
+    enemy_hp_max: int = 0
+    enemy_hp_remaining: int = 0
+    is_defeated: bool = False
+    battle_version: int = 0
+    strict_health: bool = False
+
+
 class LessonRunStateOut(BaseModel):
     run_id: str
     answered_exercise_ids: list[str] = Field(default_factory=list)
@@ -211,6 +228,7 @@ class LessonRunStateOut(BaseModel):
         default_factory=dict
     )
     needs_completion: bool = False
+    battle: BattleStateOut | None = None
 
 
 class ExerciseResultOut(BaseModel):

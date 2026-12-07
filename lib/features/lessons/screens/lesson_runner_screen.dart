@@ -99,7 +99,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   int? _celebrationHeroIndex;
   int? _celebrationHeroLevel;
   String? _celebrationHeroClassName;
-  int? _lastCombatCorrectAnswers;
+  int? _lastCombatEnemyHpRemaining;
   Future<void> _combatQueue = Future<void>.value();
   final GlobalKey<LessonBattleArenaState> _arenaKey =
       GlobalKey<LessonBattleArenaState>();
@@ -108,24 +108,28 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   ///
   /// Accepted outcomes are serialized so a fast matching exercise cannot
   /// overlap attacks, while no accepted outcome is silently discarded. The
-  /// authoritative answer count is captured when the outcome is accepted (not
-  /// when the queued animation finally starts) so every validated increment
-  /// drains exactly one health step at its own impact frame.
+  /// authoritative battle HP is captured when the outcome is accepted (not
+  /// when the queued animation finally starts) so damage drains at impact.
   Future<void> _handleBattleOutcome(bool correct) {
-    final validatedCorrectAnswers = ref
-        .read(gameStateProvider)
-        .correctAnswersInLesson;
-    final applyDamage =
-        correct &&
-        validatedCorrectAnswers >
-            (_lastCombatCorrectAnswers ?? validatedCorrectAnswers);
-    _lastCombatCorrectAnswers = validatedCorrectAnswers;
+    final gs = ref.read(gameStateProvider);
+    final validatedCorrectAnswers = gs.correctAnswersInLesson;
+    final hasBattleHp = gs.enemyHpMax > 0;
+    final enemyHpRemaining = hasBattleHp
+        ? gs.enemyHpRemaining
+        : (gs.exercises.length - gs.correctAnswersInLesson).clamp(0, gs.exercises.length);
+    final previousHp = _lastCombatEnemyHpRemaining ?? enemyHpRemaining;
+    final hpDropped = enemyHpRemaining < previousHp;
+    // For fallback (no strict HP), treat any correct answer as damage when count increased.
+    final fallbackDamage = !hasBattleHp && correct && hpDropped;
+    final effectiveApplyDamage = hasBattleHp ? (correct && hpDropped) : fallbackDamage;
+    _lastCombatEnemyHpRemaining = enemyHpRemaining;
 
     final next = _combatQueue.then(
       (_) => _performBattleOutcome(
         correct,
         validatedCorrectAnswers: validatedCorrectAnswers,
-        applyDamage: applyDamage,
+        enemyHpRemaining: enemyHpRemaining,
+        applyDamage: effectiveApplyDamage,
       ),
     );
     _combatQueue = next.then<void>(
@@ -138,6 +142,7 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   Future<void> _performBattleOutcome(
     bool correct, {
     required int validatedCorrectAnswers,
+    required int enemyHpRemaining,
     required bool applyDamage,
   }) async {
     final arena = _arenaKey.currentState;
@@ -145,24 +150,48 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     if (correct) {
       await arena.runHeroAttack(
         validatedCorrectAnswers: validatedCorrectAnswers,
+        enemyHpRemaining: enemyHpRemaining,
         applyDamage: applyDamage,
       );
     } else {
       await arena.runEnemyAttack();
+    }
+    if (!mounted) return;
+    final gs = ref.read(gameStateProvider);
+    if (gs.isDefeated) {
+      await _showDefeatFlow();
     }
   }
 
   @override
   void initState() {
     super.initState();
-    _lastCombatCorrectAnswers = ref
-        .read(gameStateProvider)
-        .correctAnswersInLesson;
+    final gs = ref.read(gameStateProvider);
+    _lastCombatEnemyHpRemaining = gs.enemyHpMax > 0
+        ? gs.enemyHpRemaining
+        : (gs.exercises.length - gs.correctAnswersInLesson).clamp(0, gs.exercises.length);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ref.read(gameStateProvider).needsCompletion) {
+      if (!mounted) return;
+      final current = ref.read(gameStateProvider);
+      if (current.isDefeated) {
+        unawaited(_showDefeatFlow());
+        return;
+      }
+      if (current.needsCompletion) {
         unawaited(_completeSavedRun());
       }
     });
+  }
+
+  bool _defeatDialogShown = false;
+
+  Future<void> _showDefeatFlow() async {
+    if (!mounted || _defeatDialogShown) return;
+    _defeatDialogShown = true;
+    await _combatQueue.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    if (!mounted) return;
+    ref.read(gameStateProvider.notifier).markDefeatedResult();
+    context.go(AppRoutes.levelUp);
   }
 
   void _showLeaveDialog() {
@@ -205,6 +234,10 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     final notifier = ref.read(gameStateProvider.notifier);
     final gs = ref.read(gameStateProvider);
     if (_advancing || _completing) return;
+    if (gs.isDefeated) {
+      await _showDefeatFlow();
+      return;
+    }
     if (gs.isReviewingMistakes) {
       setState(() => _advancing = true);
       try {
@@ -251,6 +284,10 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
     // duplicate calls are prevented by `_completing` and by the caller's own
     // `_advancing` guard.
     if (_completing || _celebrating) return;
+    if (ref.read(gameStateProvider).isDefeated) {
+      await _showDefeatFlow();
+      return;
+    }
     // Capture the pre-completion identity: `completeLesson()` refreshes the
     // profile from the backend and may already report the evolved class/level.
     final celebrationHero = ref.read(gameStateProvider).user;
@@ -310,6 +347,11 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
   Widget build(BuildContext context) {
     final gs = ref.watch(gameStateProvider);
     final lesson = ref.watch(activeLessonProvider);
+    if (gs.isDefeated && !_defeatDialogShown && !_celebrating) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_showDefeatFlow());
+      });
+    }
     if (_celebrating) {
       return VictoryCelebrationOverlay(
         key: ValueKey('victory-$_celebrationRun'),
@@ -422,6 +464,10 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                       ? 'Review $currentStep of $totalSteps'
                       : 'Step $currentStep of $totalSteps',
                   onLeave: _showLeaveDialog,
+                  maxLives: gs.maxLives,
+                  livesRemaining: gs.livesRemaining,
+                  enemyHpMax: gs.enemyHpMax > 0 ? gs.enemyHpMax : null,
+                  enemyHpRemaining: gs.enemyHpMax > 0 ? gs.enemyHpRemaining : null,
                   // The registry-driven combat arena is hosted inside the
                   // new battlefield container, so there is exactly one
                   // battlefield and one rendering per character.
@@ -436,6 +482,8 @@ class _LessonRunnerScreenState extends ConsumerState<LessonRunnerScreen> {
                     enemy: enemy,
                     totalExercises: gs.exercises.length,
                     correctAnswers: gs.correctAnswersInLesson,
+                    enemyHpMax: gs.enemyHpMax > 0 ? gs.enemyHpMax : null,
+                    enemyHpRemaining: gs.enemyHpMax > 0 ? gs.enemyHpRemaining : null,
                     statusLabel: gs.isReviewingMistakes
                         ? 'Review'
                         : 'Step $currentStep of $totalSteps',

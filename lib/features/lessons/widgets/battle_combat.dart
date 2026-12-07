@@ -91,6 +91,8 @@ class LessonBattleArena extends StatefulWidget {
     required this.enemy,
     required this.totalExercises,
     required this.correctAnswers,
+    this.enemyHpMax,
+    this.enemyHpRemaining,
     this.statusLabel,
     this.reviewingMistakes = false,
     this.showBackdrop = true,
@@ -105,6 +107,10 @@ class LessonBattleArena extends StatefulWidget {
   final LessonEnemy? enemy;
   final int totalExercises;
   final int correctAnswers;
+  /// Authoritative enemy HP values (strict battle health). When provided,
+  /// these are used instead of correctAnswers/totalExercises.
+  final int? enemyHpMax;
+  final int? enemyHpRemaining;
   final String? statusLabel;
   final bool reviewingMistakes;
 
@@ -154,8 +160,9 @@ class LessonBattleArenaState extends State<LessonBattleArena>
   late final SpriteSheetPlayerController _defenderSheetController;
 
   late bool _reduceMotion;
-  late int _displayedCorrectAnswers;
-  late int _validatedCorrectAnswers;
+  late int _displayedEnemyHpRemaining;
+  late int _validatedEnemyHpRemaining;
+  late int _enemyHpMaxValue;
 
   bool _sequenceRunning = false;
   bool _sequenceStarted = false;
@@ -165,7 +172,7 @@ class LessonBattleArenaState extends State<LessonBattleArena>
   bool _pendingDamage = false;
   bool _projectileReleased = false;
   bool _approachEffectSpawned = false;
-  int _pendingValidatedCorrectAnswers = 0;
+  int _pendingValidatedEnemyHpRemaining = 0;
   bool _lastImpactWasHeroAttack = false;
   int _sequenceGeneration = 0;
 
@@ -221,7 +228,7 @@ class LessonBattleArenaState extends State<LessonBattleArena>
   int debugHeroAttackCount = 0;
   int debugEnemyAttackCount = 0;
   int debugImpactCount = 0;
-  int debugDisplayedCorrectAnswers = 0;
+  int debugDisplayedCorrectAnswers = 0; // legacy name kept for tests
   String debugSequence = 'none';
   Offset? debugContactPoint;
 
@@ -257,18 +264,33 @@ class LessonBattleArenaState extends State<LessonBattleArena>
       _enemyDefeat.isAnimating ||
       _heroDefeat.isAnimating;
 
+  int get _resolvedEnemyHpMax {
+    final explicit = widget.enemyHpMax;
+    if (explicit != null && explicit > 0) return explicit;
+    final total = widget.totalExercises;
+    return total <= 0 ? 1 : total;
+  }
+
+  int get _resolvedEnemyHpRemaining {
+    final explicit = widget.enemyHpRemaining;
+    if (explicit != null) return explicit.clamp(0, _resolvedEnemyHpMax);
+    final maxHp = _resolvedEnemyHpMax;
+    return (maxHp - widget.correctAnswers).clamp(0, maxHp);
+  }
+
   double get debugEnemyHealth {
-    final maxHp = widget.totalExercises <= 0 ? 1 : widget.totalExercises;
-    return (maxHp - _displayedCorrectAnswers).clamp(0, maxHp) / maxHp;
+    final maxHp = _enemyHpMaxValue <= 0 ? 1 : _enemyHpMaxValue;
+    return _displayedEnemyHpRemaining.clamp(0, maxHp) / maxHp;
   }
 
   @override
   void initState() {
     super.initState();
     _reduceMotion = false;
-    _displayedCorrectAnswers = widget.correctAnswers;
-    _validatedCorrectAnswers = widget.correctAnswers;
-    debugDisplayedCorrectAnswers = _displayedCorrectAnswers;
+    _enemyHpMaxValue = _resolvedEnemyHpMax;
+    _displayedEnemyHpRemaining = _resolvedEnemyHpRemaining;
+    _validatedEnemyHpRemaining = _resolvedEnemyHpRemaining;
+    debugDisplayedCorrectAnswers = (_enemyHpMaxValue - _displayedEnemyHpRemaining).clamp(0, _enemyHpMaxValue);
 
     _heroCharacter = _resolveHero();
     _enemyCharacter = CombatAnimationRegistry.enemyFor(widget.enemy);
@@ -302,11 +324,20 @@ class LessonBattleArenaState extends State<LessonBattleArena>
   @override
   void didUpdateWidget(covariant LessonBattleArena oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _validatedCorrectAnswers = widget.correctAnswers;
-    if (oldWidget.totalExercises != widget.totalExercises ||
-        oldWidget.enemy?.id != widget.enemy?.id) {
-      _displayedCorrectAnswers = widget.correctAnswers;
-      debugDisplayedCorrectAnswers = _displayedCorrectAnswers;
+    final newMax = _resolvedEnemyHpMax;
+    final newRemaining = _resolvedEnemyHpRemaining;
+    _enemyHpMaxValue = newMax;
+    _validatedEnemyHpRemaining = newRemaining;
+    final enemyChanged = oldWidget.enemy?.id != widget.enemy?.id;
+    final maxChanged = oldWidget.enemyHpMax != widget.enemyHpMax ||
+        oldWidget.totalExercises != widget.totalExercises;
+    if (enemyChanged || maxChanged) {
+      _displayedEnemyHpRemaining = newRemaining;
+      debugDisplayedCorrectAnswers = (_enemyHpMaxValue - _displayedEnemyHpRemaining).clamp(0, _enemyHpMaxValue);
+    } else if (newRemaining > _displayedEnemyHpRemaining && !_sequenceRunning) {
+      // New run/reset: HP restored.
+      _displayedEnemyHpRemaining = newRemaining;
+      debugDisplayedCorrectAnswers = (_enemyHpMaxValue - _displayedEnemyHpRemaining).clamp(0, _enemyHpMaxValue);
     }
     final pairChanged =
         oldWidget.heroIndex != widget.heroIndex ||
@@ -424,11 +455,12 @@ class LessonBattleArenaState extends State<LessonBattleArena>
 
   /// Plays exactly one accepted correct-answer combat sequence.
   ///
-  /// [validatedCorrectAnswers] comes from the authoritative lesson state. The
-  /// enemy health value changes only at the impact frame, never at the start
-  /// of the animation.
+  /// [validatedCorrectAnswers]/[enemyHpRemaining] come from authoritative
+  /// lesson state. Enemy HP changes only at the impact frame, never at the
+  /// start of the animation.
   Future<void> runHeroAttack({
     int? validatedCorrectAnswers,
+    int? enemyHpRemaining,
     bool applyDamage = true,
   }) async {
     if (_sequenceRunning) return;
@@ -438,8 +470,13 @@ class LessonBattleArenaState extends State<LessonBattleArena>
     debugLastAction = 'heroAttack';
     debugSequence = 'heroAttack';
     _pendingDamage = applyDamage;
-    _pendingValidatedCorrectAnswers =
-        validatedCorrectAnswers ?? _validatedCorrectAnswers;
+    if (enemyHpRemaining != null) {
+      _pendingValidatedEnemyHpRemaining = enemyHpRemaining.clamp(0, _enemyHpMaxValue);
+    } else if (validatedCorrectAnswers != null) {
+      _pendingValidatedEnemyHpRemaining = (_enemyHpMaxValue - validatedCorrectAnswers).clamp(0, _enemyHpMaxValue);
+    } else {
+      _pendingValidatedEnemyHpRemaining = _validatedEnemyHpRemaining;
+    }
 
     try {
       await _waitForPreload();
@@ -777,9 +814,9 @@ class LessonBattleArenaState extends State<LessonBattleArena>
     setState(() {
       _lastImpactWasHeroAttack = heroAttacking;
       if (_pendingDamage &&
-          _pendingValidatedCorrectAnswers > _displayedCorrectAnswers) {
-        _displayedCorrectAnswers++;
-        debugDisplayedCorrectAnswers = _displayedCorrectAnswers;
+          _pendingValidatedEnemyHpRemaining < _displayedEnemyHpRemaining) {
+        _displayedEnemyHpRemaining = _pendingValidatedEnemyHpRemaining;
+        debugDisplayedCorrectAnswers = (_enemyHpMaxValue - _displayedEnemyHpRemaining).clamp(0, _enemyHpMaxValue);
       }
       if (!_reduceMotion) _reaction.forward(from: 0);
     });
@@ -1105,9 +1142,8 @@ class LessonBattleArenaState extends State<LessonBattleArena>
 
   @override
   Widget build(BuildContext context) {
-    final maxHp = widget.totalExercises <= 0 ? 1 : widget.totalExercises;
-    final enemyHealth =
-        (maxHp - _displayedCorrectAnswers).clamp(0, maxHp) / maxHp;
+    final maxHp = _enemyHpMaxValue <= 0 ? 1 : _enemyHpMaxValue;
+    final enemyHealth = _displayedEnemyHpRemaining.clamp(0, maxHp) / maxHp;
 
     return SizedBox(
       height: widget.height,

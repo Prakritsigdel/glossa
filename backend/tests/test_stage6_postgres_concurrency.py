@@ -37,6 +37,7 @@ from app.models import (
     LessonCompletion,
     LessonProgress,
     LessonRun,
+    LessonRunBattleEvent,
     Unit,
     User,
 )
@@ -67,19 +68,32 @@ SessionLocal = database_module.SessionLocal
 
 @unittest.skipUnless(TEST_URL, "Set GLOSSA_TEST_POSTGRES_URL for PostgreSQL account-isolation tests")
 class TestPostgresAccountIsolation(unittest.TestCase):
+    def _cleanup_fixture_users(self):
+        user_ids = list(
+            self.db.scalars(
+                select(User.id).where(User.email.like("stage6-%@example.com"))
+            ).all()
+        )
+        if user_ids:
+            run_ids = list(self.db.scalars(select(LessonRun.run_id).where(LessonRun.user_id.in_(user_ids))).all())
+            if run_ids:
+                self.db.query(LessonRunBattleEvent).filter(LessonRunBattleEvent.run_id.in_(run_ids)).delete(synchronize_session=False)
+            for model in (ExerciseSubmission, LessonProgress, LessonCompletion, Attempt, LessonRun):
+                self.db.query(model).filter(model.user_id.in_(user_ids)).delete(synchronize_session=False)
+            self.db.query(User).filter(User.id.in_(user_ids)).delete(synchronize_session=False)
+            self.db.commit()
+
     def setUp(self):
         self.client = TestClient(app)
         self.db = SessionLocal()
+        self._cleanup_fixture_users()
         self.suffix = uuid.uuid4().hex
         self.account_a = self._register("A")
         self.account_b = self._register("B")
 
     def tearDown(self):
         if hasattr(self, "db"):
-            self.db.query(User).filter(
-                User.email.like(f"stage6-isolation-{self.suffix}-%@example.com")
-            ).delete(synchronize_session=False)
-            self.db.commit()
+            self._cleanup_fixture_users()
             self.db.close()
         if hasattr(self, "client"):
             self.client.close()
@@ -394,11 +408,28 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
     lesson_id = "L01"
     other_lesson_id = "L02"
 
+    def _cleanup_fixture_users(self):
+        user_ids = list(
+            self.db.scalars(
+                select(User.id).where(User.email.like("stage6-%@example.com"))
+            ).all()
+        )
+        if user_ids:
+            run_ids = list(self.db.scalars(select(LessonRun.run_id).where(LessonRun.user_id.in_(user_ids))).all())
+            if run_ids:
+                self.db.query(LessonRunBattleEvent).filter(LessonRunBattleEvent.run_id.in_(run_ids)).delete(synchronize_session=False)
+            for model in (ExerciseSubmission, LessonProgress, LessonCompletion, Attempt, LessonRun):
+                self.db.query(model).filter(model.user_id.in_(user_ids)).delete(synchronize_session=False)
+            self.db.query(User).filter(User.id.in_(user_ids)).delete(synchronize_session=False)
+            self.db.commit()
+
     def setUp(self):
         self.db = SessionLocal()
+        self._cleanup_fixture_users()
+        suffix = uuid.uuid4().hex
         self.user = User(
-            name="Stage 6 concurrency fixture",
-            email=f"stage6-{uuid.uuid4().hex}@example.com",
+            name=f"Stage6 {suffix[:10]}",
+            email=f"stage6-{suffix}@example.com",
             password_hash="unused-test-fixture",
             active_course_id="en_new",
         )
@@ -414,26 +445,9 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         self.assertTrue(self.answers)
 
     def tearDown(self):
-        user_ids = list(
-            self.db.scalars(
-                select(User.id).where(User.email.like("stage6-%@example.com"))
-            ).all()
-        )
-        if user_ids:
-            for model in (
-                ExerciseSubmission,
-                LessonProgress,
-                LessonCompletion,
-                Attempt,
-            ):
-                self.db.query(model).filter(model.user_id.in_(user_ids)).delete(
-                    synchronize_session=False
-                )
-            self.db.query(User).filter(User.id.in_(user_ids)).delete(
-                synchronize_session=False
-            )
-        self.db.commit()
-        self.db.close()
+        if hasattr(self, "db"):
+            self._cleanup_fixture_users()
+            self.db.close()
 
     def _db_exercises(self, lesson_id):
         return list(
@@ -444,8 +458,19 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
             ).all()
         )
 
-    def _prepare_run(self, lesson_id, answers, key, token=None):
+    def _start_run(self, lesson_id, token=None):
+        with TestClient(app) as client:
+            response = client.post(
+                f"/api/v1/lessons/{lesson_id}/start",
+                headers={"Authorization": f"Bearer {token or self.token}"},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["run_id"]
+
+    def _prepare_run(self, lesson_id, answers, run_id=None, token=None):
         run_token = token or self.token
+        if run_id is None:
+            run_id = self._start_run(lesson_id, token=run_token)
         for answer in answers:
             parts = answer.get("selected_pairs")
             if parts:
@@ -462,10 +487,11 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
             for item in requests:
                 response = self._answer(
                     lesson_id,
-                    {**item, "run_id": key},
+                    {**item, "run_id": run_id},
                     token=run_token,
                 )
                 self.assertEqual(response.status_code, 200, response.text)
+        return run_id
 
     def _answer(self, lesson_id, answer, token=None):
         with TestClient(app) as client:
@@ -483,9 +509,10 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
                 json={"run_id": key},
             )
 
-    def _submit(self, lesson_id, answers, key, token=None):
-        self._prepare_run(lesson_id, answers, key, token)
-        return self._finalize(lesson_id, key, token)
+    def _submit(self, lesson_id, answers, key=None, token=None):
+        # Always use a fresh server-issued run (key kept for call-site compat).
+        run_id = self._prepare_run(lesson_id, answers, None, token)
+        return self._finalize(lesson_id, run_id, token)
 
     def _answers_for_lesson(self, lesson_id):
         answers = []
@@ -517,24 +544,30 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         return answers
 
     def _submit_concurrently(self, runs):
-        prepared_keys = set()
+        # runs: (lesson_id, key, answers) - key is ignored; server-issued run is used.
+        # If same key object/value is passed for multiple entries, reuse the same run.
+        prepared = []
+        key_to_run = {}
         for lesson_id, key, answers in runs:
-            if key not in prepared_keys:
-                self._prepare_run(lesson_id, answers, key)
-                prepared_keys.add(key)
-        barrier = threading.Barrier(2)
+            if key in key_to_run:
+                run_id = key_to_run[key]
+            else:
+                run_id = self._prepare_run(lesson_id, answers, None)
+                key_to_run[key] = run_id
+            prepared.append((lesson_id, run_id, answers))
+        barrier = threading.Barrier(len(prepared))
 
-        def send(lesson_id, key, answers):
+        def send(lesson_id, run_id, answers):
             with TestClient(app) as client:
                 barrier.wait(timeout=10)
                 return client.post(
                     f"/api/v1/lessons/{lesson_id}/attempts",
                     headers={"Authorization": f"Bearer {self.token}"},
-                    json={"run_id": key},
+                    json={"run_id": run_id},
                 )
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            return list(pool.map(lambda run: send(*run), runs))
+        with ThreadPoolExecutor(max_workers=len(prepared)) as pool:
+            return list(pool.map(lambda run: send(*run), prepared))
 
     def _assert_single_reward(self, attempt_count, expected_xp=None):
         self.db.expire_all()
@@ -560,11 +593,40 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         self._assert_single_reward(1)
 
     def test_different_keys_concurrent_http_requests(self):
-        runs = [
-            (self.lesson_id, uuid.uuid4().hex, self.answers),
-            (self.lesson_id, uuid.uuid4().hex, self.answers),
-        ]
-        responses = self._submit_concurrently(runs)
+        # Server-issued run lifecycle: /start resumes a fully-answered incomplete
+        # run, so create two distinct owned run records (both legitimate server-
+        # shaped runs) and prepare both before concurrent finalization.
+        run1 = self._start_run(self.lesson_id)
+        self._prepare_run(self.lesson_id, self.answers, run1)
+        run2 = LessonRun(
+            run_id=uuid.uuid4().hex,
+            user_id=self.user.id,
+            lesson_id=self.lesson_id,
+            strict_health=True,
+            max_lives=3,
+            lives_remaining=3,
+            enemy_hp_max=None,
+            enemy_hp_remaining=None,
+            is_defeated=False,
+            battle_version=0,
+        )
+        self.db.add(run2)
+        self.db.commit()
+        self._prepare_run(self.lesson_id, self.answers, run2.run_id)
+
+        barrier = threading.Barrier(2)
+
+        def finalize(run_id):
+            with TestClient(app) as client:
+                barrier.wait(timeout=10)
+                return client.post(
+                    f"/api/v1/lessons/{self.lesson_id}/attempts",
+                    headers={"Authorization": f"Bearer {self.token}"},
+                    json={"run_id": run_id},
+                )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(finalize, [run1, run2.run_id]))
         self.assertEqual([response.status_code for response in responses], [200, 200])
         # Two distinct attempts on a completed lesson: one full first-try
         # reward plus one replay-credited reward.
@@ -575,8 +637,9 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         )
 
     def test_same_key_with_different_answers_is_rejected(self):
-        key = uuid.uuid4().hex
-        first = self._submit(self.lesson_id, self.answers, key)
+        run_id = self._start_run(self.lesson_id)
+        self._prepare_run(self.lesson_id, self.answers, run_id)
+        first = self._finalize(self.lesson_id, run_id)
         self.assertEqual(first.status_code, 200)
         exercise = next(
             exercise for exercise in self._db_exercises(self.lesson_id)
@@ -589,17 +652,19 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         conflict = self._answer(
             self.lesson_id,
             {
-                "run_id": key,
+                "run_id": run_id,
                 "exercise_id": exercise.id,
                 "selected_option_id": changed_answer,
             },
         )
+        # Completed run cannot be mutated/replayed with different answers.
         self.assertEqual(conflict.status_code, 409)
         self._assert_single_reward(1)
 
     def test_same_key_for_another_unlocked_lesson_is_rejected(self):
-        key = uuid.uuid4().hex
-        first = self._submit(self.lesson_id, self.answers, key)
+        run_id = self._start_run(self.lesson_id)
+        self._prepare_run(self.lesson_id, self.answers, run_id)
+        first = self._finalize(self.lesson_id, run_id)
         self.assertEqual(first.status_code, 200)
         other_answers = self._answers_for_lesson(self.other_lesson.id)
         self.assertTrue(other_answers)
@@ -609,10 +674,11 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
             payload = {"selected_pairs": {pair[0]: pair[1]}}
         else:
             payload = {"selected_option_id": first_answer["selected_option_id"]}
+        # Server-issued run is scoped to the original lesson.
         conflict = self._answer(
             self.other_lesson.id,
             {
-                "run_id": key,
+                "run_id": run_id,
                 "exercise_id": first_answer["exercise_id"],
                 **payload,
             },
@@ -624,8 +690,9 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         )
 
     def test_a_second_user_cannot_reuse_another_accounts_run_id(self):
-        key = uuid.uuid4().hex
-        first = self._submit(self.lesson_id, self.answers, key)
+        run_id = self._start_run(self.lesson_id)
+        self._prepare_run(self.lesson_id, self.answers, run_id)
+        first = self._finalize(self.lesson_id, run_id)
         self.assertEqual(first.status_code, 200)
         second_user = User(
             name="Stage 6 second fixture",
@@ -645,7 +712,7 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         response = self._answer(
             self.lesson_id,
             {
-                "run_id": key,
+                "run_id": run_id,
                 "exercise_id": answer["exercise_id"],
                 **payload,
             },
@@ -653,16 +720,17 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 404)
         response = self._finalize(
-            self.lesson_id, key, token=create_token(second_user.id)
+            self.lesson_id, run_id, token=create_token(second_user.id)
         )
         self.assertEqual(response.status_code, 404)
         self.db.expire_all()
         self.assertEqual(self.db.get(User, second_user.id).xp, 0)
 
     def test_retry_after_success_returns_the_committed_result(self):
-        key = uuid.uuid4().hex
-        first = self._submit(self.lesson_id, self.answers, key)
-        second = self._finalize(self.lesson_id, key)
+        run_id = self._start_run(self.lesson_id)
+        self._prepare_run(self.lesson_id, self.answers, run_id)
+        first = self._finalize(self.lesson_id, run_id)
+        second = self._finalize(self.lesson_id, run_id)
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
         self.assertEqual(second.json(), first.json())
@@ -674,13 +742,13 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
 
         event.listen(LessonCompletion, "before_insert", fail_completion_insert)
         try:
-            key = uuid.uuid4().hex
-            self._prepare_run(self.lesson_id, self.answers, key)
+            run_id = self._start_run(self.lesson_id)
+            self._prepare_run(self.lesson_id, self.answers, run_id)
             with TestClient(app, raise_server_exceptions=False) as client:
                 response = client.post(
                     f"/api/v1/lessons/{self.lesson_id}/attempts",
                     headers={"Authorization": f"Bearer {self.token}"},
-                    json={"run_id": key},
+                    json={"run_id": run_id},
                 )
             self.assertEqual(response.status_code, 500)
             self.db.expire_all()
@@ -789,6 +857,12 @@ class TestPostgresConcurrentCompletionHTTP(unittest.TestCase):
                     user_id=self.user.id, lesson_id=self.lesson_id
                 ).delete()
                 self.db.query(ExerciseSubmission).filter_by(
+                    user_id=self.user.id, lesson_id=self.lesson_id
+                ).delete()
+                self.db.query(LessonProgress).filter_by(
+                    user_id=self.user.id, lesson_id=self.lesson_id
+                ).delete()
+                self.db.query(LessonRun).filter_by(
                     user_id=self.user.id, lesson_id=self.lesson_id
                 ).delete()
                 self.user.xp = 0

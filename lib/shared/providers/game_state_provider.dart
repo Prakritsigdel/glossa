@@ -46,6 +46,14 @@ class GameState {
   final int lastMistakesCorrected;
   final int lastMasteredExercises;
   final List<Map<String, dynamic>> lastExerciseResults;
+  final int maxLives;
+  final int livesRemaining;
+  final int enemyHpMax;
+  final int enemyHpRemaining;
+  final bool isDefeated;
+  final int battleVersion;
+  final bool strictBattleHealth;
+  final bool lastDefeated;
 
   const GameState({
     required this.user,
@@ -87,6 +95,14 @@ class GameState {
     this.lastMistakesCorrected = 0,
     this.lastMasteredExercises = 0,
     this.lastExerciseResults = const [],
+    this.maxLives = 3,
+    this.livesRemaining = 3,
+    this.enemyHpMax = 0,
+    this.enemyHpRemaining = 0,
+    this.isDefeated = false,
+    this.battleVersion = 0,
+    this.strictBattleHealth = false,
+    this.lastDefeated = false,
   });
 
   GameState copyWith({
@@ -132,6 +148,14 @@ class GameState {
     int? lastMistakesCorrected,
     int? lastMasteredExercises,
     List<Map<String, dynamic>>? lastExerciseResults,
+    int? maxLives,
+    int? livesRemaining,
+    int? enemyHpMax,
+    int? enemyHpRemaining,
+    bool? isDefeated,
+    int? battleVersion,
+    bool? strictBattleHealth,
+    bool? lastDefeated,
   }) => GameState(
     user: user ?? this.user,
     isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -176,6 +200,14 @@ class GameState {
     lastMistakesCorrected: lastMistakesCorrected ?? this.lastMistakesCorrected,
     lastMasteredExercises: lastMasteredExercises ?? this.lastMasteredExercises,
     lastExerciseResults: lastExerciseResults ?? this.lastExerciseResults,
+    maxLives: maxLives ?? this.maxLives,
+    livesRemaining: livesRemaining ?? this.livesRemaining,
+    enemyHpMax: enemyHpMax ?? this.enemyHpMax,
+    enemyHpRemaining: enemyHpRemaining ?? this.enemyHpRemaining,
+    isDefeated: isDefeated ?? this.isDefeated,
+    battleVersion: battleVersion ?? this.battleVersion,
+    strictBattleHealth: strictBattleHealth ?? this.strictBattleHealth,
+    lastDefeated: lastDefeated ?? this.lastDefeated,
   );
 }
 
@@ -356,6 +388,14 @@ class GameStateNotifier extends StateNotifier<GameState> {
       reviewRetryNonce: 0,
       needsCompletion: false,
       clearError: true,
+      maxLives: 3,
+      livesRemaining: 3,
+      enemyHpMax: 0,
+      enemyHpRemaining: 0,
+      isDefeated: false,
+      battleVersion: 0,
+      strictBattleHealth: false,
+      lastDefeated: false,
     );
     try {
       final runState = await api.startLessonRun(lessonId);
@@ -406,6 +446,7 @@ class GameStateNotifier extends StateNotifier<GameState> {
         (exercise) => !answeredIds.contains(exercise.id),
       );
       final isReviewing = firstUnanswered < 0 && queue.isNotEmpty;
+      final battle = runState['battle'] as Map<String, dynamic>? ?? const {};
       state = state.copyWith(
         runId: runId,
         exercises: exercises,
@@ -421,6 +462,13 @@ class GameStateNotifier extends StateNotifier<GameState> {
         matchedPairsByExercise: matchedByExercise,
         needsCompletion: runState['needs_completion'] == true,
         clearError: true,
+        maxLives: (battle['max_lives'] as num?)?.toInt() ?? 3,
+        livesRemaining: (battle['lives_remaining'] as num?)?.toInt() ?? 3,
+        enemyHpMax: (battle['enemy_hp_max'] as num?)?.toInt() ?? exercises.length,
+        enemyHpRemaining: (battle['enemy_hp_remaining'] as num?)?.toInt() ?? exercises.length,
+        isDefeated: battle['is_defeated'] == true,
+        battleVersion: (battle['battle_version'] as num?)?.toInt() ?? 0,
+        strictBattleHealth: battle['strict_health'] == true,
       );
     } catch (error) {
       if (_isCurrentSession(authGeneration) &&
@@ -526,6 +574,9 @@ class GameStateNotifier extends StateNotifier<GameState> {
     try {
       response = await api.answerExercise(lessonId, answer);
     } catch (e) {
+      if (e.toString().contains('Lesson run has been defeated')) {
+        state = state.copyWith(isDefeated: true, livesRemaining: 0);
+      }
       // Re-throw network errors so the UI can display them and retry.
       // Do NOT silently default to true — that would accept wrong answers.
       rethrow;
@@ -537,10 +588,34 @@ class GameStateNotifier extends StateNotifier<GameState> {
     }
     final correct = response['correct'] as bool;
     final isFinal = response['is_final'] as bool;
+    final battle = response['battle'] as Map<String, dynamic>?;
     if (_isCurrentSession(authGeneration) &&
         state.activeLessonId == lessonId &&
         state.runId == runId) {
-      if (review) return response;
+      final battleFields = <String, dynamic>{};
+      if (battle != null) {
+        battleFields['maxLives'] = (battle['max_lives'] as num?)?.toInt() ?? state.maxLives;
+        battleFields['livesRemaining'] = (battle['lives_remaining'] as num?)?.toInt() ?? state.livesRemaining;
+        battleFields['enemyHpMax'] = (battle['enemy_hp_max'] as num?)?.toInt() ?? state.enemyHpMax;
+        battleFields['enemyHpRemaining'] = (battle['enemy_hp_remaining'] as num?)?.toInt() ?? state.enemyHpRemaining;
+        battleFields['isDefeated'] = battle['is_defeated'] == true;
+        battleFields['battleVersion'] = (battle['battle_version'] as num?)?.toInt() ?? state.battleVersion;
+        battleFields['strictBattleHealth'] = battle['strict_health'] == true;
+      }
+      if (review) {
+        if (battle != null) {
+          state = state.copyWith(
+            maxLives: battleFields['maxLives'] as int,
+            livesRemaining: battleFields['livesRemaining'] as int,
+            enemyHpMax: battleFields['enemyHpMax'] as int,
+            enemyHpRemaining: battleFields['enemyHpRemaining'] as int,
+            isDefeated: battleFields['isDefeated'] as bool,
+            battleVersion: battleFields['battleVersion'] as int,
+            strictBattleHealth: battleFields['strictBattleHealth'] as bool,
+          );
+        }
+        return response;
+      }
       final answers = Map<String, Map<String, dynamic>>.from(state.answers);
       final answeredIds = Set<String>.from(state.answeredExerciseIds);
       final wasAnswered = answeredIds.contains(exerciseId);
@@ -571,6 +646,13 @@ class GameStateNotifier extends StateNotifier<GameState> {
         correctAnswersInLesson:
             state.correctAnswersInLesson +
             (isFinal && correct && !wasAnswered ? 1 : 0),
+        maxLives: battle != null ? battleFields['maxLives'] as int : null,
+        livesRemaining: battle != null ? battleFields['livesRemaining'] as int : null,
+        enemyHpMax: battle != null ? battleFields['enemyHpMax'] as int : null,
+        enemyHpRemaining: battle != null ? battleFields['enemyHpRemaining'] as int : null,
+        isDefeated: battle != null ? battleFields['isDefeated'] as bool : null,
+        battleVersion: battle != null ? battleFields['battleVersion'] as int : null,
+        strictBattleHealth: battle != null ? battleFields['strictBattleHealth'] as bool : null,
       );
     }
     return response;
@@ -736,6 +818,10 @@ class GameStateNotifier extends StateNotifier<GameState> {
     }
   }
 
+  void markDefeatedResult() {
+    state = state.copyWith(lastDefeated: true);
+  }
+
   void resetLesson() {
     _lessonStartGeneration++;
     state = state.copyWith(
@@ -754,6 +840,14 @@ class GameStateNotifier extends StateNotifier<GameState> {
       reviewTotalCount: 0,
       reviewRetryNonce: 0,
       needsCompletion: false,
+      maxLives: 3,
+      livesRemaining: 3,
+      enemyHpMax: 0,
+      enemyHpRemaining: 0,
+      isDefeated: false,
+      battleVersion: 0,
+      strictBattleHealth: false,
+      lastDefeated: false,
     );
   }
 }

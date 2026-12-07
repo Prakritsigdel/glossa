@@ -300,6 +300,40 @@ class LessonRun(Base):
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # Strict battle health (null enemy_hp_max means legacy run without health state).
+    strict_health: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    max_lives: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    lives_remaining: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    enemy_hp_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enemy_hp_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_defeated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    defeated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    battle_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    damage_units_by_exercise: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class LessonRunBattleEvent(Base):
+    """Idempotent record of one accepted battle-health mutation for a run."""
+
+    __tablename__ = "lesson_run_battle_events"
+    __table_args__ = (
+        UniqueConstraint("run_id", "event_key", name="uq_lesson_run_battle_event"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("lesson_runs.run_id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    event_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    life_delta: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    hp_delta: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    response_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class ExerciseSubmission(Base):

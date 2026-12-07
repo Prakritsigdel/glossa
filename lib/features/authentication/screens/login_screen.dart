@@ -205,7 +205,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             builder: (_) => AlertDialog(
                               title: const Text('Lost your code?'),
                               content: const Text(
-                                'Password reset is not available yet. Please contact support if you cannot access your account.',
+                                'Password reset is not implemented in this academic version.',
                               ),
                               actions: [
                                 TextButton(

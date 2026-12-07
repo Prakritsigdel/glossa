@@ -1,4 +1,4 @@
-git rebase --continueimport 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:glossa_app/app/router/app_router.dart';
@@ -291,26 +291,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             }
                           }
                         : null,
-                  ),
-                  const SizedBox(height: Spacing.lg),
-                  Center(child: Text('or', style: GlossaTypography.bodyMedium)),
-                  const SizedBox(height: Spacing.lg),
-                  GlossaButton(
-                    label: 'Link with Google',
-                    loadingLabel: 'Connecting to Google...',
-                    style: GlossaButtonStyle.secondary,
-                    onPressed: () async {
-                      await Future.delayed(const Duration(milliseconds: 600));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Google login will be available with Firebase integration.',
-                            ),
-                          ),
-                        );
-                      }
-                    },
                   ),
                   const SizedBox(height: Spacing.xl),
                   Center(
