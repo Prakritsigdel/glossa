@@ -115,3 +115,12 @@
 - `lib/features/lessons/widgets/lesson_battle.dart`
 - `lib/features/authentication/screens/signup_screen.dart` (corruption repair only)
 - `BATTLE_HEALTH_PROGRESS.md`
+
+## 2026-12-07 Enemy HP bar visual fix (resolved in developer physical testing)
+- Reported physical defect (S25 Ultra, release APK): enemy HP bar stayed visually full while damage/defeat/animations/hearts/retry/progression worked.
+- Root cause (confirmed by rendered layout measurement): `LessonBattleArena` used `GlossaProgressBar` with `height: 7`; `GlossaProgressBar`'s 2px border + 2px padding consumed the available height, leaving a zero-height red fill (`50x0` measured before fix). Prop/state values were correct, so old prop-based tests missed it.
+- Fix (frontend-only): replaced battle HUD chip bar with local `_EnemyHpBar` (`battle_combat.dart`) using explicit 10px track, fixed width, visible inner fill, pale track + red fill + navy border, and authoritative `enemyHealth` fraction.
+- Evidence: `FINAL_TEST_EVIDENCE/hp_bar_visual_fix_2026-03-12.md` and rendered PNGs in `FINAL_TEST_EVIDENCE/hp_bar_render/` (100/75/50/25/0 + production-style sequence). Measured fill widths: 54.0, 40.5, 27.0, 13.5, 0.0 (track 58.0).
+- Automated verification: `flutter test test/battle_hp_bar_visual_test.dart test/battle_hp_bar_visual_render_test.dart test/lesson_battle_animation_test.dart` PASS (32); full `flutter test` PASS (456); `flutter analyze` No issues found; `git diff --check` clean.
+- Developer physical verification (Samsung Galaxy S25 Ultra, corrected release APK, reported/confirmed 2026-12-07): 12/12 passed (visible full HP at start; HP reduction after correct answers; progressive reduction; matching-pair damage; no enemy damage on incorrect answers; correct review-answer damage; HP persistence between exercises; zero enemy HP before victory; victory animation and XP rewards; hero defeat after three mistakes; full health restoration on retry; wireless application connectivity). **Enemy HP bar visual defect resolved in physical testing.**
+- Scope note: developer physical testing, not independent participant user acceptance testing.

@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:glossa_app/core/animation/sprite_sheet_player.dart';
 import 'package:glossa_app/core/widgets/glossa_button.dart';
-import 'package:glossa_app/core/widgets/progress_bar.dart';
 import 'package:glossa_app/features/lessons/screens/lesson_runner_screen.dart';
 import 'package:glossa_app/features/lessons/widgets/battle_combat.dart';
 import 'package:glossa_app/features/lessons/widgets/battle_effects.dart';
@@ -1033,13 +1032,12 @@ void main() {
       // magic orb reaches the defender.
       await _pumpUntil(tester, () => arena.debugImpactCount == 1);
       expect(arena.debugImpactCount, 1);
-      final hp = tester.widget<GlossaProgressBar>(
-        find.descendant(
-          of: find.byType(LessonBattleArena),
-          matching: find.byType(GlossaProgressBar),
-        ),
+      // Let the HP drain animation settle so we assert rendered fill, not just prop.
+      await tester.pump(const Duration(milliseconds: 300));
+      final fill = tester.widget<FractionallySizedBox>(
+        find.byKey(const ValueKey('enemy-hp-bar-fill')),
       );
-      expect(hp.progress, 0.0);
+      expect(fill.widthFactor, 0.0);
       expect(tester.takeException(), isNull);
     });
 

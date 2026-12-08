@@ -33,7 +33,7 @@ Final QA/defect-resolution pass on `feature/strict-battle-health` (HEAD f6ca7a4 
 ## Strict battle health (implemented/verified by code inspection + existing passing tests)
 - Backend-authoritative lives/HP, server-issued run required, submission_id required for strict runs, idempotent event ledger, no double mutation on same submission, wrong answer/pair/review costs 1 life, correct awards damage once (pair share for matching), defeat terminal/persisted, no rewards/completion on defeat, retry starts fresh run.
 - Defeat UI now uses existing results architecture with required elements.
-- Physical-device defeat/restart/network-loss verification: **PENDING**.
+- Physical-device developer regression verification: **PASSED (12/12, Samsung Galaxy S25 Ultra, corrected release APK, 2026-12-07; developer verification, not independent participant UAT).**
 
 ## APK
 - Built: `build/app/outputs/flutter-apk/app-release.apk`
@@ -44,11 +44,11 @@ Final QA/defect-resolution pass on `feature/strict-battle-health` (HEAD f6ca7a4 
 - Not installed.
 
 ## Remaining limitations / blockers
-- Physical device testing not executed (no device evidence).
-- Real-user/usability/linguistic validation not executed.
-- Isolated PG migration-upgrade and PG concurrency suites need a properly seeded disposable migration-verify DB with verified target before claiming pass.
+- Independent participant user acceptance testing not executed (developer physical verification passed; participant UAT remains pending).
+- Real-user/usability/linguistic validation / independent participant UAT not executed.
+- (Resolved in 2026-12-07 closure validation) Isolated PG migration-upgrade and PG concurrency suites passed on disposable verified DBs; see closure section below.
 - Unidentified local port-5432 DB could not be inspected (port not open); no repair attempted.
-- Full backend pytest suite not rerun after this pass's small schema/auth/UI fixes except targeted auth tests (low risk, but not fully re-executed).
+- (Resolved in 2026-12-07 closure validation) Full backend pytest suite passed on clean disposable PostgreSQL (`145 passed, 0 failed, 4 skipped, 1 warning, 17 subtests`).
 
 ## Safe deployment (manual, after approval)
 1. Verify target DB: `cd backend; $env:DATABASE_URL=<intended>; py -c "from app.config import settings; print(settings.database_url)"` and confirm DB name/host/port.
@@ -59,12 +59,12 @@ Final QA/defect-resolution pass on `feature/strict-battle-health` (HEAD f6ca7a4 
 Rollback: restore DB backup to isolated/new target; do not overwrite glossa_dev. Revert app/backend to previous revision.
 
 ## Final status
-Automated Flutter analysis/tests pass after defect fixes; backend targeted regressions pass; key prior defects fixed. PostgreSQL isolated migration/concurrency and physical-device/manual UAT remain pending.
+Automated Flutter analysis/tests pass; backend full regression + isolated migration/concurrency/journey validations pass; developer physical verification passed (12/12) on Samsung Galaxy S25 Ultra. Independent participant UAT remains pending. HP bar visual defect resolved.
 
 
 ## Final validation closure (feature/strict-battle-health)
 
-Date: 2026-03-11 (local session)
+Date: 2026-12-07 (closure update)
 Branch: `feature/strict-battle-health` (no commit/push/merge). No glossa_dev touched/migrated. No APK installed. No Flutter changes.
 
 ### Fixes / root causes
@@ -83,6 +83,41 @@ Branch: `feature/strict-battle-health` (no commit/push/merge). No glossa_dev tou
 - `git diff --check`: clean.
 
 ### Not run / limits
-- Flutter tests/analyze/APK build not rerun (no frontend/packaged asset changes). Prior: 447 passed, analyze clean, APK built (SHA-256 FE45C4B685AEE8DC98D778712439E60CD296F1B968D890AF89ECEE3A3D6B9427).
-- No physical device testing performed in this session. Prior 19/19 physical-device results remain earlier-installed-version evidence only.
+- Flutter full suite and analyze rerun in closure: **456 passed, 0 failed**; `flutter analyze` **No issues found**. APK not rebuilt in closure session (frontend visual fix requires rebuild for distribution; last built release APK was physically verified by project owner).
+- Developer physical verification (2026-12-07, Samsung Galaxy S25 Ultra, corrected release APK): **12/12 PASS** (see USER_ACCEPTANCE_TESTING.md / FINAL_TEST_EVIDENCE/hp_bar_visual_fix_2026-03-12.md). This is developer physical verification, not independent participant UAT.
 - No glossa_dev migration/deploy performed.
+
+## Final Closure (2026-12-07)
+
+### Automated results
+- Flutter: `flutter test` => **456 passed, 0 failed**. `flutter analyze` => **No issues found**. `git diff --check` => clean (exit 0).
+- Backend (disposable PG `glossa_migration_verify_full_clean`, migrated head + seeded, isolated): `py -m pytest -q` => **145 passed, 0 failed, 4 skipped, 1 warning, 17 subtests passed**.
+- Battle health integration + migration compat: **15 passed, 1 warning**.
+- Curriculum journey (isolated disposable PG + API, including actual restart-persistence test): required journey tests passed (see evidence above / `FINAL_TEST_EVIDENCE/strict_battle_health_final_validation_2026-03-11.md`).
+
+### Developer physical verification (Samsung Galaxy S25 Ultra, corrected release APK)
+Reported/confirmed by project owner, 2026-12-07. 12/12 PASS:
+1. Visible full enemy HP at battle start ? PASS
+2. HP reduction after correct answers ? PASS
+3. Progressive HP reduction ? PASS
+4. Matching-pair damage ? PASS
+5. No enemy damage after incorrect answers ? PASS
+6. Correct review-answer damage ? PASS
+7. HP persistence between exercises ? PASS
+8. Zero enemy HP before victory ? PASS
+9. Victory animation and XP rewards ? PASS
+10. Hero defeat after three mistakes ? PASS
+11. Full health restoration on retry ? PASS
+12. Wireless application connectivity ? PASS
+
+### Defects resolved
+- Enemy HP bar visual rendering defect (bar appeared full on physical device because `GlossaProgressBar` height=7 left zero-height fill): **RESOLVED** (code fix + rendered PNG/layout evidence + developer physical verification 12/12).
+
+### Remaining known limitations
+- Independent participant user acceptance testing not executed (developer physical verification is not a substitute).
+- Real-user/usability/linguistic validation not executed.
+- Closure used existing corrected release APK already installed/verified by project owner; no new APK rebuild/install performed in this session.
+
+### Scope/discipline confirmation
+- No backend, database schema, curriculum, or gameplay rule changes made during this closure (only frontend HP bar rendering fix + tests/docs/evidence).
+- No Docker restart, no live DB modification, no APK install, no commit/push/merge performed by agent.

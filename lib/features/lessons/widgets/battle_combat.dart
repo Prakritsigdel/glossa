@@ -338,6 +338,10 @@ class LessonBattleArenaState extends State<LessonBattleArena>
       // New run/reset: HP restored.
       _displayedEnemyHpRemaining = newRemaining;
       debugDisplayedCorrectAnswers = (_enemyHpMaxValue - _displayedEnemyHpRemaining).clamp(0, _enemyHpMaxValue);
+    } else if (newRemaining < _displayedEnemyHpRemaining && !_sequenceRunning) {
+      // Reliable fallback: authoritative HP dropped but no impact callback applied it.
+      _displayedEnemyHpRemaining = newRemaining;
+      debugDisplayedCorrectAnswers = (_enemyHpMaxValue - _displayedEnemyHpRemaining).clamp(0, _enemyHpMaxValue);
     }
     final pairChanged =
         oldWidget.heroIndex != widget.heroIndex ||
@@ -501,6 +505,15 @@ class LessonBattleArenaState extends State<LessonBattleArena>
     } finally {
       if (mounted) {
         setState(() {
+          // Fallback: if impact callback was missed, never leave displayed HP stale.
+          if (_pendingDamage &&
+              _validatedEnemyHpRemaining < _displayedEnemyHpRemaining) {
+            _displayedEnemyHpRemaining = _validatedEnemyHpRemaining;
+            debugDisplayedCorrectAnswers =
+                (_enemyHpMaxValue - _displayedEnemyHpRemaining)
+                    .clamp(0, _enemyHpMaxValue);
+          }
+          _pendingDamage = false;
           _sequenceRunning = false;
           _heroClip = null;
           _enemyClip = null;
@@ -1770,6 +1783,7 @@ class _EnemyHealthChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+    key: const ValueKey('enemy-hp-chip'),
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
     decoration: BoxDecoration(
       color: GlossaColors.white.withValues(alpha: 0.92),
@@ -1789,15 +1803,64 @@ class _EnemyHealthChip extends StatelessWidget {
         const SizedBox(width: 5),
         SizedBox(
           width: 58,
-          child: GlossaProgressBar(
+          child: _EnemyHpBar(
             progress: enemyHealth,
-            height: 7,
-            animationDuration: const Duration(milliseconds: 240),
           ),
         ),
       ],
     ),
   );
+}
+
+/// Dedicated enemy HP bar (local to battle HUD).
+///
+/// Uses explicit inner sizing so the fill is always visible (the shared
+/// GlossaProgressBar's border+padding can consume the full height at small
+/// sizes). Fill shrinks right-to-left and is anchored left; the outer track
+/// width stays fixed.
+class _EnemyHpBar extends StatelessWidget {
+  const _EnemyHpBar({required this.progress});
+
+  final double progress;
+
+  static const double _height = 10;
+  static const double _border = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = GlossaMotion.shouldReduceMotion(context);
+    final target = progress.clamp(0.0, 1.0);
+    return Container(
+      key: const ValueKey('enemy-hp-bar-track'),
+      height: _height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3E7C2), // pale cream empty track (clear contrast)
+        border: Border.all(color: GlossaColors.blueNavy, width: _border),
+        borderRadius: BorderRadius.circular(_height / 2),
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: target),
+        duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 240),
+        curve: GlossaMotion.progress,
+        builder: (context, value, _) {
+          final v = value.clamp(0.0, 1.0);
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              key: const ValueKey('enemy-hp-bar-fill'),
+              widthFactor: v,
+              heightFactor: 1.0,
+              child: const ColoredBox(
+                color: GlossaColors.redAction,
+                child: SizedBox.expand(),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _HitFlash extends StatelessWidget {

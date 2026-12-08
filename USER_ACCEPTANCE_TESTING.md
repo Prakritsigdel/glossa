@@ -1,29 +1,49 @@
-# User Acceptance Testing (Manual - Pending)
+# User Acceptance Testing (UAT)
 
-## Status
-No physical-device or real-user testing was executed in this session. All cases below are PENDING.
+## Scope note
+- **Developer physical verification (2026-12-07, Samsung Galaxy S25 Ultra, corrected release APK):** executed and passed (12/12). See "Developer Physical Verification" below.
+- **Independent participant user acceptance testing:** not executed in this session/repo evidence. Participant-based UAT cases remain pending until performed with real participants.
 
-| ID | Scenario | Preconditions | Expected behavior | Actual | Status | Device | Tester | Date | Screenshot | Notes |
+## Developer Physical Verification (2026-12-07) ? PASSED
+Device: Samsung Galaxy S25 Ultra. Build: corrected release APK (as reported/confirmed by project owner). Type: developer physical regression verification (not independent participant UAT).
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Visible full enemy HP at battle start | PASS |
+| 2 | HP reduction after correct answers | PASS |
+| 3 | Progressive HP reduction | PASS |
+| 4 | Matching-pair damage | PASS |
+| 5 | No enemy damage after incorrect answers | PASS |
+| 6 | Correct review-answer damage | PASS |
+| 7 | HP persistence between exercises | PASS |
+| 8 | Zero enemy HP before victory | PASS |
+| 9 | Victory animation and XP rewards | PASS |
+| 10 | Hero defeat after three mistakes | PASS |
+| 11 | Full health restoration on retry | PASS |
+| 12 | Wireless application connectivity | PASS |
+
+**Result: 12/12 PASS. Enemy HP bar visual defect resolved in physical testing.**
+
+## Independent Participant UAT Cases (PENDING)
+| ID | Scenario | Preconditions | Expected Result | Status | Pass/Fail | Tester | Date | Device | App version | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| UAT-001 | Fresh install + register/login | APK installed, backend reachable | Register/login works; no misleading Google/reset controls | Pending | Pending |  |  |  |  |  |
-| UAT-002 | Start lesson battle | Enrolled user | 3 hearts shown, full enemy HP shown | Pending | Pending |  |  |  |  |  |
-| UAT-003 | Wrong answer loses life | Active lesson | 1 heart lost, enemy HP unchanged on wrong answer | Pending | Pending |  |  |  |  |  |
-| UAT-004 | Correct answer damages enemy | Active lesson | Enemy HP decreases at impact, no life gained | Pending | Pending |  |  |  |  |  |
-| UAT-005 | Third wrong answer defeat | 2 lives left | Battle Defeated result: 0/3 lives, 0 XP, mistake info, Retry Lesson/Return to Town | Pending | Pending |  |  |  |  |  |
-| UAT-006 | Defeat restart persistence | Defeated run | Reopening app does not revive defeated run | Pending | Pending |  |  |  |  |  |
-| UAT-007 | Retry after defeat | Defeat result screen | Fresh run starts with 3 lives/full HP | Pending | Pending |  |  |  |  |  |
-| UAT-008 | Return to town after defeat | Defeat result screen | Returns to town, no rewards | Pending | Pending |  |  |  |  |  |
-| UAT-009 | Matching wrong pair | MatchWords exercise | Wrong pair costs life; can retry matching flow per rules | Pending | Pending |  |  |  |  |  |
-| UAT-010 | Network interruption retry | During answer submit | No double life/HP mutation after retry | Pending | Pending |  |  |  |  |  |
+| UAT-001 | Open game and sign up | Fresh install, backend reachable | Account created and user reaches town/home | Pending | Pending |  |  |  |  |  |
+| UAT-002 | Start lesson battle | Enrolled user | 3 hearts shown, full enemy HP shown | Covered by developer physical verification #1 | Pass (dev) | Project owner | 2026-12-07 | Samsung Galaxy S25 Ultra | Release APK | Developer verification; independent participant UAT still pending |
+| UAT-003 | Wrong answer loses life | Active lesson | 1 heart lost, enemy HP unchanged on wrong answer | Covered by developer physical verification #5/#10 | Pass (dev) | Project owner | 2026-12-07 | Samsung Galaxy S25 Ultra | Release APK | Developer verification; independent participant UAT still pending |
+| UAT-004 | Correct answer damages enemy | Active lesson | Enemy HP decreases at impact, no life gained | Covered by developer physical verification #2/#3 | Pass (dev) | Project owner | 2026-12-07 | Samsung Galaxy S25 Ultra | Release APK | Developer verification; independent participant UAT still pending |
+| UAT-005 | Review wrong answer | Incorrect-answer review appears | Review wrong answer loses life | Pending (not separately listed in 12-test closure set) | Pending |  |  |  |  | Covered indirectly by battle rules; explicit review-wrong physical case recommended |
+| UAT-006 | Review correct answer | Incorrect-answer review appears | Damage applied, no life restored | Covered by developer physical verification #6 | Pass (dev) | Project owner | 2026-12-07 | Samsung Galaxy S25 Ultra | Release APK | Developer verification; independent participant UAT still pending |
+| UAT-007 | Defeat after 3 mistakes | Lesson with 3+ mistakes | Defeat dialog, retry/exit only, no rewards | Covered by developer physical verification #10 | Pass (dev) | Project owner | 2026-12-07 | Samsung Galaxy S25 Ultra | Release APK | Developer verification; independent participant UAT still pending |
+| UAT-008 | Retry after defeat | Defeated lesson | Fresh battle, 3 hearts, full enemy HP | Covered by developer physical verification #11 | Pass (dev) | Project owner | 2026-12-07 | Samsung Galaxy S25 Ultra | Release APK | Developer verification; independent participant UAT still pending |
+| UAT-009 | Win lesson | Complete valid lesson | Rewards once, lesson marked complete | Covered by developer physical verification #8/#9 | Pass (dev) | Project owner | 2026-12-07 | Samsung Galaxy S25 Ultra | Release APK | Developer verification; independent participant UAT still pending |
+| UAT-010 | Exit/reopen defeated lesson | Defeat then leave | Returns to defeated state, no revival | Pending | Pending |  |  |  |  |  |
+| UAT-011 | Backend restart during lesson | Mid-lesson restart | Resume/defeat state preserved as appropriate | Pending | Pending |  |  |  |  | Backend restart persistence validated by automated tests; physical restart not re-run in closure set |
+| UAT-012 | Network loss on submit | Disable network during answer | Friendly error, no double reward | Pending | Pending |  |  |  |  |  |
+| UAT-013 | Profile/level/rank sync | Complete lesson and refresh | Values match backend | Pending | Pending |  |  |  |  |  |
+| UAT-014 | Accessibility | Screen reader/large text | Critical controls readable and focusable | Pending | Pending |  |  |  |  |  |
+| UAT-015 | Visual/audio polish | Lesson battle | No broken assets, no clipping, intended SFX | Pending | Pending |  |  |  |  | Victory animation/rewards observed in dev verification; full polish pass still recommended |
 
-## Real-user evaluation questionnaire (not administered)
-- Was navigation clear? (1-5)
-- Was battle health/lives understandable? (1-5)
-- Was defeat feedback clear? (1-5)
-- Did the app feel responsive? (1-5)
-- Any confusion/errors observed? (free text)
-No participant responses collected.
-
-## Strict battle health closure note (2026-03-11)
-- Prior 19/19 physical-device results remain earlier-installed-version evidence only (no new APK install this session).
-- Strict battle health backend validation passed on isolated disposable PostgreSQL/API environments (see FINAL_TEST_EVIDENCE/strict_battle_health_final_validation_2026-03-11.md). Physical defeat/retry UI still requires controlled device install after deploy.
+## Strict battle health closure note (2026-12-07)
+- Developer physical regression verification passed 12/12 on Samsung Galaxy S25 Ultra (corrected release APK).
+- Strict battle health backend validation passed on isolated disposable PostgreSQL/API environments (see `FINAL_TEST_EVIDENCE/strict_battle_health_final_validation_2026-03-11.md` and `FINAL_SYSTEM_TEST_REPORT.md`).
+- Independent participant user acceptance testing remains pending and should be reported separately if conducted.
